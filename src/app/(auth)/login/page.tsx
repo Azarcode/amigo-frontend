@@ -63,7 +63,7 @@ export default function LoginPage() {
           </div>
           <div>
             <h1 className="text-2xl font-black tracking-tight text-slate-900">
-              Amigos CRM
+              Amigo CRM
             </h1>
             <p className="text-xs text-rose-600 mt-1 font-semibold tracking-wide uppercase">
               Education & Job Recruitment Platform
