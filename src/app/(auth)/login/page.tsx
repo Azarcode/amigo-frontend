@@ -78,7 +78,7 @@ export default function LoginPage() {
               Welcome back
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Select your sector and enter credentials to continue
+               enter credentials to continue
             </p>
           </div>
 
