@@ -10,6 +10,7 @@ import {
   ExternalLink,
   GraduationCap,
   Handshake,
+  Plus,
   Printer,
   Receipt,
   RefreshCw,
@@ -21,6 +22,7 @@ import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Card, CardContent } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { Input } from '@/components/common/Input';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
 import { useToast } from '@/components/common/Toast';
@@ -28,21 +30,32 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import {
   useAgents,
   useAgentAssociatedRecords,
+  useCreateAgent,
   useDeleteAgent,
   useDeleteAgentPayment,
 } from '@/features/education/hooks/useEducation';
 import { educationApi } from '@/features/education/api/education.api';
+import { getErrorMessage } from '@/lib/api/errors';
 import { useBranchAccess } from '@/lib/constants/branches';
 import { formatDate } from '@/lib/utils';
 
 export default function AgentsPage() {
-  const { isPrivileged, activeSector } = useAuth();
+  const { user, isPrivileged, activeSector } = useAuth();
   const { isSuperAdmin, accessibleBranches, defaultBranch } = useBranchAccess();
   const toast = useToast();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
+
+  // Create Agent modal
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [newAgentName, setNewAgentName] = useState('');
+  const [newAgentPhone, setNewAgentPhone] = useState('');
+  const [newAgentLocation, setNewAgentLocation] = useState('');
+  const [newAgentEmail, setNewAgentEmail] = useState('');
+  const [createAgentError, setCreateAgentError] = useState<string | null>(null);
+  const createAgentMutation = useCreateAgent();
 
   // Payment settlement modal
   const [activeAgentForPay, setActiveAgentForPay] = useState<any>(null);
@@ -97,6 +110,44 @@ export default function AgentsPage() {
     }
   };
 
+  const handleCreateAgent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateAgentError(null);
+
+    const trimmedName = newAgentName.trim();
+    const trimmedPhone = newAgentPhone.trim();
+    const trimmedLocation = newAgentLocation.trim();
+    const trimmedEmail = newAgentEmail.trim();
+
+    if (!trimmedName) {
+      setCreateAgentError('Agent name is required.');
+      return;
+    }
+    if (!trimmedPhone) {
+      setCreateAgentError('Phone number is required.');
+      return;
+    }
+
+    try {
+      await createAgentMutation.mutateAsync({
+        name: trimmedName,
+        phone: trimmedPhone,
+        city: trimmedLocation || undefined,
+        email: trimmedEmail || undefined,
+      });
+      toast.success(`Agent "${trimmedName}" created successfully`);
+      setNewAgentName('');
+      setNewAgentPhone('');
+      setNewAgentLocation('');
+      setNewAgentEmail('');
+      setIsCreateModalOpen(false);
+    } catch (err) {
+      const msg = getErrorMessage(err);
+      setCreateAgentError(msg);
+      toast.error(msg);
+    }
+  };
+
   const agentList = agents || [];
   const totalReferredLeadsCount = agentList.reduce(
     (sum: number, ag: any) =>
@@ -143,6 +194,21 @@ export default function AgentsPage() {
         </div>
 
         <div className="flex items-center gap-2.5 no-print">
+          {user?.role !== 'AGENT' && (
+            <Button
+              variant="accent"
+              size="sm"
+              onClick={() => {
+                setCreateAgentError(null);
+                setIsCreateModalOpen(true);
+              }}
+              className="h-9 text-xs font-semibold"
+            >
+              <Plus className="h-4 w-4 mr-1.5" />
+              Add Agent
+            </Button>
+          )}
+
           <Button
             variant="outline"
             size="sm"
@@ -373,9 +439,14 @@ export default function AgentsPage() {
                                 </button>
                               )}
                               <div>
-                                <span className="font-bold text-slate-900 block">{agent.name}</span>
-                                {agent.agencyName && (
-                                  <span className="text-[11px] text-slate-500 block">{agent.agencyName}</span>
+                                <Link
+                                  href={`/agents/${agent.id}`}
+                                  className="font-bold text-slate-900 hover:text-rose-600 transition-colors block"
+                                >
+                                  {agent.name}
+                                </Link>
+                                {agent.city && (
+                                  <span className="text-[11px] text-slate-500 block">{agent.city}</span>
                                 )}
                               </div>
                             </div>
@@ -410,6 +481,15 @@ export default function AgentsPage() {
                           </td>
                           <td className="py-3.5 px-4 text-right no-print">
                             <div className="flex items-center justify-end gap-1.5">
+                              <Link
+                                href={`/agents/${agent.id}`}
+                                className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-rose-600 transition-colors"
+                                title="Open Agent Details"
+                              >
+                                <span>Details</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </Link>
+
                               {/* View Associated Leads & Students / Candidates */}
                               <Button
                                 size="sm"
@@ -627,6 +707,76 @@ export default function AgentsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Create Agent Modal */}
+      {isCreateModalOpen && (
+        <Modal
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          title="Add New Agent"
+          maxWidth="md"
+        >
+          <form onSubmit={handleCreateAgent} className="space-y-4">
+            {createAgentError && (
+              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                {createAgentError}
+              </div>
+            )}
+
+            <Input
+              label="Agent Name *"
+              placeholder="Enter agent name"
+              value={newAgentName}
+              onChange={(e) => setNewAgentName(e.target.value)}
+              required
+            />
+
+            <Input
+              label="Phone Number *"
+              placeholder="Enter phone number"
+              value={newAgentPhone}
+              onChange={(e) => setNewAgentPhone(e.target.value)}
+              required
+            />
+
+            <Input
+              label="Location / Place"
+              placeholder="Enter city or place"
+              value={newAgentLocation}
+              onChange={(e) => setNewAgentLocation(e.target.value)}
+            />
+
+            <Input
+              label="Email (Optional)"
+              type="email"
+              placeholder="agent@example.com"
+              value={newAgentEmail}
+              onChange={(e) => setNewAgentEmail(e.target.value)}
+            />
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCreateModalOpen(false)}
+                disabled={createAgentMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="accent"
+                size="sm"
+                isLoading={createAgentMutation.isPending}
+                disabled={createAgentMutation.isPending}
+              >
+                Create Agent
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {/* Settle Payout Modal */}
       {activeAgentForPay && (

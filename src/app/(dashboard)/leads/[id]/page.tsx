@@ -150,8 +150,19 @@ export default function LeadDetailPage() {
                 <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Acquisition Source</td>
                 <td className="p-2 text-slate-800">
                   {lead.source}
-                  {(lead.referredByAgent?.name || lead.referredByAgentName) &&
-                    ` • Referred by: ${lead.referredByAgent?.name || lead.referredByAgentName}`}
+                  {lead.referredByAgent?.id ? (
+                    <>
+                      {' '}• Referred by:{' '}
+                      <Link
+                        href={`/agents/${lead.referredByAgent.id}`}
+                        className="font-semibold text-indigo-600 hover:underline"
+                      >
+                        {lead.referredByAgent.name}
+                      </Link>
+                    </>
+                  ) : (
+                    lead.referredByAgentName && ` • Referred by: ${lead.referredByAgentName}`
+                  )}
                 </td>
               </tr>
               <tr className="border-b border-slate-200">

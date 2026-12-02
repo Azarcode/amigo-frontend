@@ -263,9 +263,18 @@ export function BasicDetailsTab({ student }: BasicDetailsTabProps) {
               {(student.referredByAgent?.name || student.referredByAgentName) && (
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase font-semibold">Referred by Agent</span>
-                  <span className="font-semibold text-indigo-700">
-                    {student.referredByAgent?.name || student.referredByAgentName}
-                  </span>
+                  {student.referredByAgent?.id ? (
+                    <Link
+                      href={`/agents/${student.referredByAgent.id}`}
+                      className="font-semibold text-indigo-700 hover:underline"
+                    >
+                      {student.referredByAgent.name}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold text-indigo-700">
+                      {student.referredByAgentName}
+                    </span>
+                  )}
                 </div>
               )}
 

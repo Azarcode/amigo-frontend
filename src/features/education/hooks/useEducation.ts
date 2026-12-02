@@ -199,6 +199,22 @@ export function useAgentAssociatedRecords(id?: string, sector?: string) {
   });
 }
 
+export function useCreateAgent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      name: string;
+      phone: string;
+      city?: string;
+      email?: string;
+    }) => educationApi.createAgent(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'agents'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
+    },
+  });
+}
+
 export function useDeleteAgent() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -63,7 +63,7 @@ export default function LoginPage() {
           </div>
           <div>
             <h1 className="text-2xl font-black tracking-tight text-slate-900">
-              Amigo CRM
+              Amigos CRM
             </h1>
             <p className="text-xs text-rose-600 mt-1 font-semibold tracking-wide uppercase">
               Education & Job Recruitment Platform
@@ -83,7 +83,7 @@ export default function LoginPage() {
           </div>
 
           {/* Sector Selection (Pre-Login) */}
-          <div className="mb-6">
+          {/* <div className="mb-6">
             <label className="text-xs font-semibold text-slate-700 block mb-2">
               Select Sector
             </label>
@@ -126,7 +126,7 @@ export default function LoginPage() {
                 <span className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">Placement CRM</span>
               </button>
             </div>
-          </div>
+          </div> */}
 
           {error && (
             <div className="mb-5 rounded-xl bg-rose-50 p-3.5 text-xs text-rose-600 border border-rose-200 font-medium">

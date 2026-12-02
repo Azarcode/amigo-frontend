@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -24,6 +24,7 @@ import { Textarea } from '@/components/common/Textarea';
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useUsers } from '@/features/users/hooks/useUsers';
+import { useAgents } from '@/features/education/hooks/useEducation';
 import { useCreateLead, useUpdateLead } from '../hooks/useLeads';
 import { CreateLeadFormData, createLeadSchema } from '../schemas/lead.schema';
 import { Lead, LeadSource, StudyMode } from '../types/lead.types';
@@ -68,8 +69,33 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
   };
 
   const { data: usersData, isLoading: isLoadingUsers } = useUsers({ limit: 100 });
+  const { data: agentsList, isLoading: isLoadingAgents } = useAgents({ status: 'ACTIVE' });
   const createLeadMutation = useCreateLead();
   const updateLeadMutation = useUpdateLead();
+
+  const agentOptions = useMemo(() => {
+    const base = (agentsList || []).map((ag: any) => ({
+      label: ag.name,
+      value: ag.id,
+      subLabel: [ag.phone, ag.city].filter(Boolean).join(' • ') || undefined,
+      badge: ag.branch || undefined,
+    }));
+
+    if (
+      isEditing &&
+      initialData?.referredByAgent?.id &&
+      !base.some((opt) => opt.value === initialData.referredByAgent!.id)
+    ) {
+      base.unshift({
+        label: initialData.referredByAgent.name,
+        value: initialData.referredByAgent.id,
+        subLabel: undefined,
+        badge: initialData.referredByAgent.branch || undefined,
+      });
+    }
+
+    return base;
+  }, [agentsList, isEditing, initialData]);
 
   const staffOptions =
     usersData?.data
@@ -120,6 +146,8 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
 
       feedback: initialData?.feedback || '',
       calledById: isEditing ? (initialData?.calledById || '') : '',
+      referredByAgentId:
+        initialData?.referredByAgentId || initialData?.referredByAgent?.id || '',
       referredByAgentName:
         initialData?.referredByAgent?.name || initialData?.referredByAgentName || '',
       branch: initialData?.branch || defaultBranch,
@@ -136,15 +164,19 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
   const onSubmit = async (data: CreateLeadFormData) => {
     setErrorMsg(null);
     try {
-      const trimmedAgentName = data.referredByAgentName?.trim() || '';
+      const selectedAgentId = data.referredByAgentId?.trim() || '';
       const basePayload = {
         ...data,
         studyMode: (data.studyMode as StudyMode) || undefined,
         email: data.email?.trim() || undefined,
         source: data.source ? (data.source as LeadSource) : undefined,
         branch: data.branch || defaultBranch,
-        referredByAgentId: undefined,
-        referredByAgentName: isEditing ? trimmedAgentName : trimmedAgentName || undefined,
+        referredByAgentId: isEditing
+          ? selectedAgentId || initialData?.referredByAgentId
+            ? selectedAgentId
+            : undefined
+          : selectedAgentId || undefined,
+        referredByAgentName: undefined,
         previousFollowUp: data.previousFollowUp
           ? new Date(data.previousFollowUp).toISOString()
           : undefined,
@@ -581,11 +613,23 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
             {...register('source')}
           />
 
-          <Input
-            label="Referred by Agent (Optional)"
-            placeholder="Enter referring agent name..."
-            error={errors.referredByAgentName?.message}
-            {...register('referredByAgentName')}
+          <Controller
+            control={control}
+            name="referredByAgentId"
+            render={({ field }) => (
+              <SearchableSelect
+                label="Agent (Optional)"
+                options={agentOptions}
+                value={field.value || ''}
+                onChange={field.onChange}
+                allowUnassigned
+                unassignedLabel="No Agent"
+                isLoading={isLoadingAgents}
+                placeholder="Select an agent..."
+                searchPlaceholder="Search agent by name, phone, or location..."
+                error={errors.referredByAgentId?.message}
+              />
+            )}
           />
 
           <Controller
