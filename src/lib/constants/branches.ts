@@ -9,6 +9,7 @@ export const CRM_BRANCHES = [
   'Perinthalmanna',
   'Changanassery',
   'Perambra',
+  'Bangalore',
 ] as const;
 
 export type CrmBranchName = (typeof CRM_BRANCHES)[number];
@@ -24,6 +25,9 @@ const BRANCH_ALIASES: Record<string, CrmBranchName> = {
   perinthalmanna: 'Perinthalmanna',
   changanassery: 'Changanassery',
   perambra: 'Perambra',
+  bangalore: 'Bangalore',
+  bengaluru: 'Bangalore',
+  'bangalore branch': 'Bangalore',
 };
 
 export function normalizeBranchName(raw?: string | null): CrmBranchName | null {

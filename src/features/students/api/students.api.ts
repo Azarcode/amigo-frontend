@@ -13,6 +13,7 @@ import {
   StudentActivity,
   StudentDocument,
   StudentPayment,
+  UpdatePaymentDto,
   UpdateStatusDto,
   UpdateStudentDto,
 } from '../types/student.types';
@@ -99,6 +100,18 @@ export const studentsApi = {
 
   async recordPayment(id: string, dto: RecordPaymentDto): Promise<StudentPayment> {
     const response = await apiClient.post<StudentPayment>(`/students/${id}/payments`, dto);
+    return response.data;
+  },
+
+  async updatePayment(
+    studentId: string,
+    paymentId: string,
+    dto: UpdatePaymentDto,
+  ): Promise<StudentPayment> {
+    const response = await apiClient.patch<StudentPayment>(
+      `/students/${studentId}/payments/${paymentId}`,
+      dto,
+    );
     return response.data;
   },
 

@@ -13,8 +13,8 @@ import { Select } from '@/components/common/Select';
 import { Textarea } from '@/components/common/Textarea';
 import { useToast } from '@/components/common/Toast';
 import { getErrorMessage } from '@/lib/api/errors';
-import { useRecordPayment } from '../hooks/useStudents';
-import { PaymentMethod, PaymentParty } from '../types/student.types';
+import { useRecordPayment, useUpdatePayment } from '../hooks/useStudents';
+import { PaymentMethod, PaymentParty, StudentPayment } from '../types/student.types';
 import {
   PAYMENT_PARTY_OPTIONS,
   getPaymentDirectionMeta,
@@ -56,6 +56,7 @@ export interface RecordPaymentModalProps {
   studentId: string;
   totalFee: number;
   remainingBalance: number;
+  editingPayment?: StudentPayment | null;
 }
 
 export function RecordPaymentModal({
@@ -64,29 +65,59 @@ export function RecordPaymentModal({
   studentId,
   totalFee,
   remainingBalance,
+  editingPayment,
 }: RecordPaymentModalProps) {
   const toast = useToast();
   const recordPaymentMutation = useRecordPayment();
+  const updatePaymentMutation = useUpdatePayment();
+  const isEditing = Boolean(editingPayment);
 
   const {
     register,
     handleSubmit,
     watch,
     setValue,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<PaymentFormData>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
-      amount: remainingBalance > 0 ? remainingBalance : undefined,
-      paymentMethod: 'UPI',
-      paymentFrom: 'STUDENT',
-      paymentTo: 'AMIGO',
-      paymentDate: new Date().toISOString().split('T')[0],
-      paymentReference: '',
-      receiptUrl: '',
-      remarks: '',
+      amount: editingPayment
+        ? editingPayment.amount
+        : remainingBalance > 0
+        ? remainingBalance
+        : undefined,
+      paymentMethod: editingPayment?.paymentMethod || 'UPI',
+      paymentFrom: editingPayment?.paymentFrom || 'STUDENT',
+      paymentTo: editingPayment?.paymentTo || 'AMIGO',
+      paymentDate: editingPayment?.paymentDate
+        ? new Date(editingPayment.paymentDate).toISOString().split('T')[0]
+        : new Date().toISOString().split('T')[0],
+      paymentReference: editingPayment?.paymentReference || '',
+      receiptUrl: editingPayment?.receiptUrl || '',
+      remarks: editingPayment?.remarks || '',
     },
   });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    reset({
+      amount: editingPayment
+        ? editingPayment.amount
+        : remainingBalance > 0
+        ? remainingBalance
+        : undefined,
+      paymentMethod: editingPayment?.paymentMethod || 'UPI',
+      paymentFrom: editingPayment?.paymentFrom || 'STUDENT',
+      paymentTo: editingPayment?.paymentTo || 'AMIGO',
+      paymentDate: editingPayment?.paymentDate
+        ? new Date(editingPayment.paymentDate).toISOString().split('T')[0]
+        : new Date().toISOString().split('T')[0],
+      paymentReference: editingPayment?.paymentReference || '',
+      receiptUrl: editingPayment?.receiptUrl || '',
+      remarks: editingPayment?.remarks || '',
+    });
+  }, [isOpen, editingPayment, remainingBalance, reset]);
 
   const watchedFrom = watch('paymentFrom');
   const watchedTo = watch('paymentTo');
@@ -108,22 +139,35 @@ export function RecordPaymentModal({
 
   const onSubmit = async (data: PaymentFormData) => {
     try {
-      await recordPaymentMutation.mutateAsync({
-        id: studentId,
-        dto: {
-          amount: data.amount,
-          paymentMethod: data.paymentMethod as PaymentMethod,
-          paymentFrom: data.paymentFrom as PaymentParty,
-          paymentTo: data.paymentTo as PaymentParty,
-          paymentReference: data.paymentReference || undefined,
-          paymentDate: data.paymentDate ? new Date(data.paymentDate).toISOString() : undefined,
-          receiptUrl: data.receiptUrl || undefined,
-          remarks: data.remarks || undefined,
-        },
-      });
-      toast.success(
-        `Payment (${data.paymentFrom} → ${data.paymentTo}) of ₹${data.amount.toLocaleString('en-IN')} recorded`,
-      );
+      const payload = {
+        amount: data.amount,
+        paymentMethod: data.paymentMethod as PaymentMethod,
+        paymentFrom: data.paymentFrom as PaymentParty,
+        paymentTo: data.paymentTo as PaymentParty,
+        paymentReference: data.paymentReference || undefined,
+        paymentDate: data.paymentDate ? new Date(data.paymentDate).toISOString() : undefined,
+        receiptUrl: data.receiptUrl || undefined,
+        remarks: data.remarks || undefined,
+      };
+
+      if (editingPayment) {
+        await updatePaymentMutation.mutateAsync({
+          studentId,
+          paymentId: editingPayment.id,
+          dto: payload,
+        });
+        toast.success(
+          `Payment (${data.paymentFrom} → ${data.paymentTo}) updated to ₹${data.amount.toLocaleString('en-IN')}`,
+        );
+      } else {
+        await recordPaymentMutation.mutateAsync({
+          id: studentId,
+          dto: payload,
+        });
+        toast.success(
+          `Payment (${data.paymentFrom} → ${data.paymentTo}) of ₹${data.amount.toLocaleString('en-IN')} recorded`,
+        );
+      }
       onClose();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -134,7 +178,7 @@ export function RecordPaymentModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Record Fee / Payment Transaction"
+      title={isEditing ? 'Edit Payment Transaction' : 'Record Fee / Payment Transaction'}
       maxWidth="md"
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
@@ -282,7 +326,7 @@ export function RecordPaymentModal({
             className="bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             <IndianRupee className="h-3.5 w-3.5 mr-1" />
-            Record Payment
+            {isEditing ? 'Save Changes' : 'Record Payment'}
           </Button>
         </div>
       </form>

@@ -24,11 +24,12 @@ import { Textarea } from '@/components/common/Textarea';
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useUsers } from '@/features/users/hooks/useUsers';
-import { useAgents } from '@/features/education/hooks/useEducation';
+import { useAgents, useAcademicYears } from '@/features/education/hooks/useEducation';
 import { useCreateLead, useUpdateLead } from '../hooks/useLeads';
 import { CreateLeadFormData, createLeadSchema } from '../schemas/lead.schema';
 import { Lead, LeadSource, StudyMode } from '../types/lead.types';
 import { educationApi } from '@/features/education/api/education.api';
+import { normalizeAcademicYear } from '@/lib/constants/academic-years';
 import { useBranchAccess } from '@/lib/constants/branches';
 import { getErrorMessage } from '@/lib/api/errors';
 import { formatDateForInput } from '@/lib/utils';
@@ -70,6 +71,7 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
 
   const { data: usersData, isLoading: isLoadingUsers } = useUsers({ limit: 100 });
   const { data: agentsList, isLoading: isLoadingAgents } = useAgents({ status: 'ACTIVE' });
+  const { academicYears } = useAcademicYears([initialData?.academicYear]);
   const createLeadMutation = useCreateLead();
   const updateLeadMutation = useUpdateLead();
 
@@ -132,6 +134,7 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
       educationalQualification: initialData?.educationalQualification || '',
       studyMode: initialData?.studyMode || undefined,
       areaPreferred: initialData?.areaPreferred || '',
+      academicYear: normalizeAcademicYear(initialData?.academicYear) || '',
 
       // Job fields
       currentLocation: initialData?.currentLocation || '',
@@ -168,6 +171,9 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
       const basePayload = {
         ...data,
         studyMode: (data.studyMode as StudyMode) || undefined,
+        academicYear: isEditing
+          ? data.academicYear?.trim() || ''
+          : data.academicYear?.trim() || undefined,
         email: data.email?.trim() || undefined,
         source: data.source ? (data.source as LeadSource) : undefined,
         branch: data.branch || defaultBranch,
@@ -367,7 +373,7 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
             </h4>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <Input
               label="Course Demanded"
               placeholder="e.g. B.Com, BCA, MBA"
@@ -396,6 +402,16 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
                 { label: 'Lateral Entry', value: 'LATERAL_ENTRY' },
               ]}
               {...register('studyMode')}
+            />
+
+            <Select
+              label="Academic Year"
+              error={errors.academicYear?.message}
+              options={[
+                { label: 'Select Academic Year...', value: '' },
+                ...academicYears.map((year) => ({ label: year, value: year })),
+              ]}
+              {...register('academicYear')}
             />
           </div>
         </div>

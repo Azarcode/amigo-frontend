@@ -61,6 +61,7 @@ export interface Lead {
   educationalQualification?: string | null;
   studyMode?: StudyMode | null;
   areaPreferred?: string | null;
+  academicYear?: string | null;
 
   // Job fields
   currentLocation?: string | null;
@@ -126,6 +127,7 @@ export interface CreateLeadDto {
   educationalQualification?: string;
   studyMode?: StudyMode;
   areaPreferred?: string;
+  academicYear?: string;
 
   // Job fields
   currentLocation?: string;
@@ -165,6 +167,7 @@ export interface UpdateLeadDto {
   educationalQualification?: string;
   studyMode?: StudyMode;
   areaPreferred?: string;
+  academicYear?: string;
 
   // Job fields
   currentLocation?: string;
@@ -202,6 +205,7 @@ export interface QueryLeadsParams {
   referredByAgentId?: string;
   referredByAgentName?: string;
   branch?: string;
+  academicYear?: string;
   search?: string;
   nextFollowUpFrom?: string;
   nextFollowUpTo?: string;

@@ -5,6 +5,7 @@ import { Briefcase, Filter, GraduationCap, LayoutGrid, RotateCcw, Search } from 
 import { Button } from '@/components/common/Button';
 import { Select } from '@/components/common/Select';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useAcademicYears } from '@/features/education/hooks/useEducation';
 import { useUsers } from '@/features/users/hooks/useUsers';
 import { useBranchAccess } from '@/lib/constants/branches';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,7 @@ export function LeadFilters({
 }: LeadFiltersProps) {
   const { isPrivileged } = useAuth();
   const { isSuperAdmin, accessibleBranches } = useBranchAccess();
+  const { academicYears } = useAcademicYears([filters.academicYear]);
   const { data: usersData } = useUsers(isPrivileged ? { limit: 100 } : undefined);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -41,17 +43,17 @@ export function LeadFilters({
     !!filters.studyMode || !!filters.source || !!filters.calledById || !!filters.courseDemanded;
 
   return (
-    <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4 mb-5">
-      {/* Sector Selection Tabs */}
-      <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-slate-100">
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-xl">
+    <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4 mb-5">
+      {/* Top Bar: Sector Tabs + Search */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-fit">
           <button
             type="button"
             onClick={() => onFilterChange({ sector: undefined, page: 1 })}
             className={cn(
               'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
               filters.sector === undefined
-                ? 'bg-white text-slate-900 shadow-xs'
+                ? 'bg-white text-slate-900 shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900',
             )}
           >
@@ -65,7 +67,7 @@ export function LeadFilters({
             className={cn(
               'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
               filters.sector === 'EDUCATION'
-                ? 'bg-rose-600 text-white shadow-xs'
+                ? 'bg-rose-600 text-white shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900',
             )}
           >
@@ -79,7 +81,7 @@ export function LeadFilters({
             className={cn(
               'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
               filters.sector === 'JOBS'
-                ? 'bg-rose-600 text-white shadow-xs'
+                ? 'bg-rose-600 text-white shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900',
             )}
           >
@@ -88,86 +90,17 @@ export function LeadFilters({
           </button>
         </div>
 
-        <span className="text-xs text-slate-400 font-medium hidden sm:inline">
-          Filter inquiries by industry sector
-        </span>
-      </div>
-
-      {/* Search and Primary Filter Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={filters.search || ''}
-            onChange={(e) => onFilterChange({ search: e.target.value, page: 1 })}
-            placeholder="Search leads by name, phone, serial #, preference, skills..."
-            className="h-10 w-full pl-10 pr-3.5 rounded-xl border border-slate-200 bg-slate-50/50 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:bg-white transition-colors"
-          />
-        </div>
-
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-          {(isSuperAdmin || accessibleBranches.length > 1) && (
-            <Select
-              aria-label="Filter by branch"
-              containerClassName="w-full sm:w-44 shrink-0"
-              value={filters.branch || ''}
-              onChange={(e) =>
-                onFilterChange({
-                  branch: e.target.value || undefined,
-                  page: 1,
-                })
-              }
-              options={[
-                { label: 'All Branches', value: '' },
-                ...accessibleBranches.map((b) => ({ label: b, value: b })),
-              ]}
-              className="h-10 rounded-xl text-xs font-medium"
+        <div className="flex items-center gap-2 flex-1 lg:max-w-md">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={filters.search || ''}
+              onChange={(e) => onFilterChange({ search: e.target.value, page: 1 })}
+              placeholder="Search name, phone, course, skills..."
+              className="h-9 w-full pl-9 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:bg-white transition-colors"
             />
-          )}
-
-          <Select
-            aria-label="Filter by status"
-            containerClassName="w-[calc(50%-0.25rem)] sm:w-36 shrink-0"
-            value={filters.leadStatus || ''}
-            onChange={(e) =>
-              onFilterChange({
-                leadStatus: (e.target.value as LeadStatus) || undefined,
-                page: 1,
-              })
-            }
-            options={[
-              { label: 'All Statuses', value: '' },
-              { label: 'New', value: 'NEW' },
-              { label: 'Hot', value: 'HOT' },
-              { label: 'Warm', value: 'WARM' },
-              { label: 'Cold', value: 'COLD' },
-              { label: 'Contacted', value: 'CONTACTED' },
-              { label: 'Follow Up', value: 'FOLLOW_UP' },
-              { label: 'Converted', value: 'CONVERTED' },
-              { label: 'Lost', value: 'LOST' },
-            ]}
-            className="h-10 rounded-xl text-xs font-medium"
-          />
-
-          <Select
-            aria-label="Sort leads"
-            containerClassName="w-[calc(50%-0.25rem)] sm:w-36 shrink-0"
-            value={filters.sortBy || 'createdAt'}
-            onChange={(e) =>
-              onFilterChange({
-                sortBy: e.target.value as QueryLeadsParams['sortBy'],
-                page: 1,
-              })
-            }
-            options={[
-              { label: 'Newest', value: 'createdAt' },
-              { label: 'Last Updated', value: 'lastUpdate' },
-              { label: 'Follow-Up Date', value: 'nextFollowUp' },
-              { label: 'Enquiry Order', value: 'serialNumber' },
-            ]}
-            className="h-10 rounded-xl text-xs font-medium"
-          />
+          </div>
 
           <Button
             variant="outline"
@@ -175,14 +108,14 @@ export function LeadFilters({
             onClick={() => setShowAdvanced(!showAdvanced)}
             title="More filters"
             className={cn(
-              'h-10 px-3 text-xs font-medium shrink-0 rounded-xl cursor-pointer',
+              'h-9 px-3 text-xs font-semibold shrink-0 rounded-xl cursor-pointer',
               showAdvanced || hasActiveAdvanced
-                ? 'border-rose-300 bg-rose-50/70 text-rose-700'
+                ? 'border-rose-300 bg-rose-50 text-rose-700'
                 : 'text-slate-700',
             )}
           >
             <Filter className="h-3.5 w-3.5 mr-1.5" />
-            Filters {hasActiveAdvanced && <span className="h-2 w-2 rounded-full bg-rose-600 ml-1" />}
+            More {hasActiveAdvanced && <span className="h-2 w-2 rounded-full bg-rose-600 ml-1" />}
           </Button>
 
           <Button
@@ -190,16 +123,98 @@ export function LeadFilters({
             size="sm"
             onClick={onReset}
             title="Reset Filters"
-            className="h-10 w-10 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 rounded-xl cursor-pointer"
+            className="h-9 w-9 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 rounded-xl cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
+      {/* Structured Primary Filter Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {(isSuperAdmin || accessibleBranches.length > 1) && (
+          <Select
+            label="Branch"
+            aria-label="Filter by branch"
+            value={filters.branch || ''}
+            onChange={(e) =>
+              onFilterChange({
+                branch: e.target.value || undefined,
+                page: 1,
+              })
+            }
+            options={[
+              { label: 'All Branches', value: '' },
+              ...accessibleBranches.map((b) => ({ label: b, value: b })),
+            ]}
+            className="h-9 rounded-lg text-xs font-medium"
+          />
+        )}
+
+        <Select
+          label="Academic Year"
+          aria-label="Filter by academic year"
+          value={filters.academicYear || ''}
+          onChange={(e) =>
+            onFilterChange({
+              academicYear: e.target.value || undefined,
+              page: 1,
+            })
+          }
+          options={[
+            { label: 'All Academic Years', value: '' },
+            ...academicYears.map((year) => ({ label: year, value: year })),
+          ]}
+          className="h-9 rounded-lg text-xs font-medium"
+        />
+
+        <Select
+          label="Lead Status"
+          aria-label="Filter by status"
+          value={filters.leadStatus || ''}
+          onChange={(e) =>
+            onFilterChange({
+              leadStatus: (e.target.value as LeadStatus) || undefined,
+              page: 1,
+            })
+          }
+          options={[
+            { label: 'All Statuses', value: '' },
+            { label: 'New', value: 'NEW' },
+            { label: 'Hot', value: 'HOT' },
+            { label: 'Warm', value: 'WARM' },
+            { label: 'Cold', value: 'COLD' },
+            { label: 'Contacted', value: 'CONTACTED' },
+            { label: 'Follow Up', value: 'FOLLOW_UP' },
+            { label: 'Converted', value: 'CONVERTED' },
+            { label: 'Lost', value: 'LOST' },
+          ]}
+          className="h-9 rounded-lg text-xs font-medium"
+        />
+
+        <Select
+          label="Sort Order"
+          aria-label="Sort leads"
+          value={filters.sortBy || 'createdAt'}
+          onChange={(e) =>
+            onFilterChange({
+              sortBy: e.target.value as QueryLeadsParams['sortBy'],
+              page: 1,
+            })
+          }
+          options={[
+            { label: 'Newest First', value: 'createdAt' },
+            { label: 'Last Updated', value: 'lastUpdate' },
+            { label: 'Follow-Up Date', value: 'nextFollowUp' },
+            { label: 'Enquiry Order', value: 'serialNumber' },
+          ]}
+          className="h-9 rounded-lg text-xs font-medium"
+        />
+      </div>
+
       {/* Advanced Filters Expandable Row */}
       {showAdvanced && (
-        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filters.sector !== 'JOBS' && (
             <Select
               label="Study Mode"
@@ -220,6 +235,7 @@ export function LeadFilters({
                 { label: 'Irregular', value: 'IRREGULAR' },
                 { label: 'Lateral Entry', value: 'LATERAL_ENTRY' },
               ]}
+              className="h-9 rounded-lg text-xs font-medium"
             />
           )}
 
@@ -240,6 +256,7 @@ export function LeadFilters({
               { label: 'Referral', value: 'REFERRAL' },
               { label: 'Other', value: 'OTHER' },
             ]}
+            className="h-9 rounded-lg text-xs font-medium"
           />
 
           {isPrivileged && (
@@ -253,6 +270,7 @@ export function LeadFilters({
                 })
               }
               options={[{ label: 'All Staff', value: '' }, ...staffOptions]}
+              className="h-9 rounded-lg text-xs font-medium"
             />
           )}
         </div>

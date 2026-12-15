@@ -5,8 +5,6 @@ import Link from 'next/link';
 import {
   Briefcase,
   Building2,
-  ChevronDown,
-  ChevronRight,
   ExternalLink,
   GraduationCap,
   Handshake,
@@ -29,7 +27,6 @@ import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import {
   useAgents,
-  useAgentAssociatedRecords,
   useCreateAgent,
   useDeleteAgent,
   useDeleteAgentPayment,
@@ -66,15 +63,6 @@ export default function AgentsPage() {
 
   // Statement modal
   const [statementAgent, setStatementAgent] = useState<any>(null);
-
-  // Associated Students / Candidates Modal
-  const [associatedAgent, setAssociatedAgent] = useState<any>(null);
-  const [associatedTab, setAssociatedTab] = useState<'ALL' | 'LEADS' | 'CONVERTED'>('ALL');
-  const [collapsedAgentIds, setCollapsedAgentIds] = useState<Record<string, boolean>>({});
-  const { data: associatedData, isLoading: isLoadingAssociated } = useAgentAssociatedRecords(
-    associatedAgent?.id,
-    activeSector,
-  );
 
   // Delete states
   const [agentToDelete, setAgentToDelete] = useState<any>(null);
@@ -169,13 +157,6 @@ export default function AgentsPage() {
     (sum: number, ag: any) => sum + Number(ag.balanceCommission ?? 0),
     0,
   );
-
-  const toggleAgentExpand = (agentId: string) => {
-    setCollapsedAgentIds((prev) => ({
-      ...prev,
-      [agentId]: !prev[agentId],
-    }));
-  };
 
   return (
     <div className="space-y-4 pb-6">
@@ -386,17 +367,17 @@ export default function AgentsPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold border-b border-slate-200">
+                <thead className="bg-slate-50/90 text-slate-500 uppercase tracking-wider text-[11px] font-bold border-b border-slate-200">
                   <tr>
-                    <th className="py-3 px-4 w-12 text-center">#</th>
-                    <th className="py-3 px-4">Agent / Agency</th>
-                    <th className="py-3 px-4">Contact</th>
-                    <th className="py-3 px-4">Branch</th>
-                    <th className="py-3 px-4">Referrals</th>
-                    <th className="py-3 px-4">Total Commission</th>
-                    <th className="py-3 px-4 text-emerald-700">Paid Out</th>
-                    <th className="py-3 px-4 text-amber-700">Payable Balance</th>
-                    <th className="py-3 px-4 text-right no-print">Actions</th>
+                    <th className="py-3.5 px-4 w-12 text-center whitespace-nowrap">#</th>
+                    <th className="py-3.5 px-4 min-w-[180px] whitespace-nowrap">Agent / Agency</th>
+                    <th className="py-3.5 px-4 min-w-[160px] whitespace-nowrap">Contact</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Branch</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Referrals</th>
+                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Total Commission</th>
+                    <th className="py-3.5 px-4 text-right text-emerald-700 whitespace-nowrap">Paid Out</th>
+                    <th className="py-3.5 px-4 text-right text-amber-700 whitespace-nowrap">Payable Balance</th>
+                    <th className="py-3.5 px-4 text-right no-print whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -413,292 +394,136 @@ export default function AgentsPage() {
                         : Array.isArray(agent.referredStudents)
                         ? agent.referredStudents
                         : [];
-                    const hasReferrals = sectorLeads.length > 0 || sectorConverted.length > 0;
-                    const isExpanded = hasReferrals && !collapsedAgentIds[agent.id];
 
                     return (
-                      <React.Fragment key={agent.id}>
-                        <tr className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-3.5 px-4 text-center font-bold text-slate-400">
-                            {idx + 1}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-1.5">
-                              {hasReferrals && (
-                                <button
-                                  type="button"
-                                  onClick={() => toggleAgentExpand(agent.id)}
-                                  className="p-0.5 rounded hover:bg-slate-200/70 text-slate-500 cursor-pointer no-print"
-                                  title={isExpanded ? 'Collapse Referrals' : 'Expand Referrals'}
-                                >
-                                  {isExpanded ? (
-                                    <ChevronDown className="h-3.5 w-3.5" />
-                                  ) : (
-                                    <ChevronRight className="h-3.5 w-3.5" />
-                                  )}
-                                </button>
-                              )}
-                              <div>
-                                <Link
-                                  href={`/agents/${agent.id}`}
-                                  className="font-bold text-slate-900 hover:text-rose-600 transition-colors block"
-                                >
-                                  {agent.name}
-                                </Link>
-                                {agent.city && (
-                                  <span className="text-[11px] text-slate-500 block">{agent.city}</span>
-                                )}
-                              </div>
+                      <tr key={agent.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3.5 px-4 text-center font-semibold text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <Link
+                            href={`/agents/${agent.id}`}
+                            className="flex items-center gap-2.5 group"
+                          >
+                            <div className="h-8 w-8 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center font-bold text-xs shrink-0">
+                              {agent.name?.charAt(0)?.toUpperCase() || 'A'}
                             </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-slate-600">
-                            <span>{agent.phone || 'External Referral Partner'}</span>
-                            {agent.email && <span className="text-[11px] text-slate-400 block">{agent.email}</span>}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <Badge variant="default" size="sm">
-                              {agent.branch || defaultBranch}
-                            </Badge>
-                          </td>
-                          <td className="py-3.5 px-4 text-slate-700">
-                            <span className="font-semibold block">
+                            <div className="min-w-0">
+                              <span className="font-semibold text-sm text-slate-900 group-hover:text-rose-600 transition-colors block truncate">
+                                {agent.name}
+                              </span>
+                              {agent.city && (
+                                <span className="text-[11px] text-slate-500 block truncate">
+                                  {agent.city}
+                                </span>
+                              )}
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-600">
+                          <span className="font-medium text-slate-800 whitespace-nowrap block">
+                            {agent.phone || 'External Referral Partner'}
+                          </span>
+                          {agent.email && (
+                            <span className="text-[11px] text-slate-400 block truncate max-w-[180px]">
+                              {agent.email}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <Badge variant="default" size="sm">
+                            {agent.branch || defaultBranch}
+                          </Badge>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <Link
+                            href={`/agents/${agent.id}`}
+                            className="inline-flex flex-col hover:opacity-80 transition-opacity"
+                          >
+                            <span className="font-semibold text-indigo-700">
+                              {sectorConverted.length}{' '}
+                              {activeSector === 'JOBS'
+                                ? sectorConverted.length === 1
+                                  ? 'candidate'
+                                  : 'candidates'
+                                : sectorConverted.length === 1
+                                  ? 'student'
+                                  : 'students'}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
                               {sectorLeads.length} referred {sectorLeads.length === 1 ? 'lead' : 'leads'}
                             </span>
-                            <span className="text-[11px] text-slate-500 block">
-                              {activeSector === 'JOBS'
-                                ? `${sectorConverted.length} ${sectorConverted.length === 1 ? 'candidate' : 'candidates'}`
-                                : `${sectorConverted.length} ${sectorConverted.length === 1 ? 'student' : 'students'}`}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-900">
-                            ₹{agent.totalCommission?.toLocaleString()}
-                          </td>
-                          <td className="py-3.5 px-4 font-bold text-emerald-700">
-                            ₹{agent.paidCommission?.toLocaleString()}
-                          </td>
-                          <td className="py-3.5 px-4 font-extrabold text-amber-700">
-                            ₹{agent.balanceCommission?.toLocaleString()}
-                          </td>
-                          <td className="py-3.5 px-4 text-right no-print">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <Link
-                                href={`/agents/${agent.id}`}
-                                className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-rose-600 transition-colors"
-                                title="Open Agent Details"
-                              >
-                                <span>Details</span>
-                                <ExternalLink className="h-3 w-3" />
-                              </Link>
+                          </Link>
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-900 whitespace-nowrap">
+                          ₹{Number(agent.totalCommission || 0).toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-mono font-semibold text-emerald-700 whitespace-nowrap">
+                          ₹{Number(agent.paidCommission || 0).toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-mono font-bold text-amber-700 whitespace-nowrap">
+                          ₹{Number(agent.balanceCommission || 0).toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3.5 px-4 text-right no-print whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <Link
+                              href={`/agents/${agent.id}`}
+                              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 transition-colors whitespace-nowrap"
+                              title={
+                                activeSector === 'JOBS'
+                                  ? 'Open Referred Candidates Page'
+                                  : 'Open Referred Students Page'
+                              }
+                            >
+                              {activeSector === 'JOBS' ? (
+                                <Briefcase className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                              ) : (
+                                <GraduationCap className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                              )}
+                              <span>
+                                {activeSector === 'JOBS' ? 'View Candidates' : 'View Students'}
+                              </span>
+                              <ExternalLink className="h-3 w-3 shrink-0" />
+                            </Link>
 
-                              {/* View Associated Leads & Students / Candidates */}
+                            {isPrivileged && agent.balanceCommission > 0 && (
                               <Button
                                 size="sm"
-                                variant="outline"
                                 onClick={() => {
-                                  setAssociatedTab('ALL');
-                                  setAssociatedAgent(agent);
+                                  setActiveAgentForPay(agent);
+                                  setPaymentAmount(String(agent.balanceCommission));
+                                  setPaymentRef('');
                                 }}
-                                className="h-8 px-2.5 text-xs font-semibold text-indigo-700 bg-indigo-50/70 border-indigo-200 hover:bg-indigo-100/80 flex items-center gap-1.5"
-                                title={
-                                  activeSector === 'JOBS'
-                                    ? 'View Referred Leads & Candidates'
-                                    : 'View Referred Leads & Students'
-                                }
+                                className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold whitespace-nowrap cursor-pointer"
                               >
-                                {activeSector === 'JOBS' ? (
-                                  <>
-                                    <Briefcase className="h-3.5 w-3.5 text-indigo-600" />
-                                    <span>Leads &amp; Candidates</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
-                                    <span>Leads &amp; Students</span>
-                                  </>
-                                )}
+                                Settle Payout
                               </Button>
+                            )}
 
-                              {isPrivileged && agent.balanceCommission > 0 && (
-                                <Button
-                                  size="sm"
-                                  onClick={() => {
-                                    setActiveAgentForPay(agent);
-                                    setPaymentAmount(String(agent.balanceCommission));
-                                    setPaymentRef('');
-                                  }}
-                                  className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                                >
-                                  Settle Payout
-                                </Button>
-                              )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setStatementAgent(agent)}
+                              className="h-8 w-8 p-0 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              title="Statement"
+                            >
+                              <Receipt className="h-3.5 w-3.5" />
+                            </Button>
+
+                            {isPrivileged && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => setStatementAgent(agent)}
-                                className="h-8 px-2 text-xs text-slate-700 hover:bg-slate-100"
-                                title="Statement"
+                                onClick={() => setAgentToDelete(agent)}
+                                className="h-8 w-8 p-0 text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 cursor-pointer"
+                                title="Delete Agent Partner"
                               >
-                                <Receipt className="h-3.5 w-3.5" />
+                                <Trash2 className="h-3.5 w-3.5" />
                               </Button>
-
-                              {isPrivileged && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => setAgentToDelete(agent)}
-                                  className="h-8 w-8 p-0 text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50"
-                                  title="Delete Agent Partner"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-
-                        {/* Automatically displayed referred leads & students for this agent */}
-                        {isExpanded && (
-                          <tr className="bg-slate-50/70">
-                            <td colSpan={9} className="px-6 py-3">
-                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                                {/* Referred Leads */}
-                                <div className="bg-white rounded-xl border border-slate-200/80 p-3 space-y-2">
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                                      Referred Leads ({sectorLeads.length})
-                                    </span>
-                                    {sectorLeads.length > 5 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setAssociatedTab('LEADS');
-                                          setAssociatedAgent(agent);
-                                        }}
-                                        className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
-                                      >
-                                        View all {sectorLeads.length}
-                                      </button>
-                                    )}
-                                  </div>
-                                  {sectorLeads.length === 0 ? (
-                                    <p className="text-[11px] text-slate-400 italic">No referred leads in this sector.</p>
-                                  ) : (
-                                    <div className="space-y-1.5">
-                                      {sectorLeads.slice(0, 5).map((leadItem: any) => (
-                                        <div
-                                          key={leadItem.id}
-                                          className="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-lg bg-slate-50 border border-slate-100"
-                                        >
-                                          <div className="min-w-0">
-                                            <Link
-                                              href={`/leads/${leadItem.id}`}
-                                              className="font-semibold text-slate-900 hover:text-indigo-700 truncate block"
-                                            >
-                                              LD-{leadItem.serialNumber} • {leadItem.studentName}
-                                            </Link>
-                                            <span className="text-[10px] text-slate-500 block truncate">
-                                              {leadItem.phoneNumber}
-                                              {(leadItem.courseDemanded || leadItem.jobPreference) &&
-                                                ` • ${leadItem.courseDemanded || leadItem.jobPreference}`}
-                                            </span>
-                                          </div>
-                                          <div className="flex items-center gap-1.5 shrink-0">
-                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-white border border-slate-200 text-slate-700">
-                                              {leadItem.leadStatus?.replace(/_/g, ' ')}
-                                            </span>
-                                            <Link
-                                              href={`/leads/${leadItem.id}`}
-                                              className="text-indigo-600 hover:text-indigo-800"
-                                              title="Open Lead"
-                                            >
-                                              <ExternalLink className="h-3 w-3" />
-                                            </Link>
-                                          </div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-
-                                {/* Referred Students / Candidates */}
-                                <div className="bg-white rounded-xl border border-slate-200/80 p-3 space-y-2">
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                                      {activeSector === 'JOBS'
-                                        ? `Referred Candidates (${sectorConverted.length})`
-                                        : `Referred Students (${sectorConverted.length})`}
-                                    </span>
-                                    {sectorConverted.length > 5 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setAssociatedTab('CONVERTED');
-                                          setAssociatedAgent(agent);
-                                        }}
-                                        className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
-                                      >
-                                        View all {sectorConverted.length}
-                                      </button>
-                                    )}
-                                  </div>
-                                  {sectorConverted.length === 0 ? (
-                                    <p className="text-[11px] text-slate-400 italic">
-                                      {activeSector === 'JOBS'
-                                        ? 'No referred candidates converted yet.'
-                                        : 'No referred students converted yet.'}
-                                    </p>
-                                  ) : (
-                                    <div className="space-y-1.5">
-                                      {sectorConverted.slice(0, 5).map((item: any) => (
-                                        <div
-                                          key={item.id}
-                                          className="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-lg bg-emerald-50/40 border border-emerald-100"
-                                        >
-                                          <div className="min-w-0">
-                                            <Link
-                                              href={
-                                                activeSector === 'JOBS'
-                                                  ? `/job-candidates/${item.id}`
-                                                  : `/students/${item.id}`
-                                              }
-                                              className="font-semibold text-slate-900 hover:text-indigo-700 truncate block"
-                                            >
-                                              {item.studentId ? `${item.studentId} • ` : ''}
-                                              {item.name}
-                                            </Link>
-                                            <span className="text-[10px] text-slate-500 block truncate">
-                                              {item.phone}
-                                              {(item.courseSelected || item.jobPreference) &&
-                                                ` • ${item.courseSelected || item.jobPreference}`}
-                                              {item.collegePreferred && ` (${item.collegePreferred})`}
-                                            </span>
-                                          </div>
-                                          <div className="flex items-center gap-1.5 shrink-0">
-                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-white border border-emerald-200 text-emerald-700">
-                                              {(item.admissionStatus || item.status)?.replace(/_/g, ' ')}
-                                            </span>
-                                            <Link
-                                              href={
-                                                activeSector === 'JOBS'
-                                                  ? `/job-candidates/${item.id}`
-                                                  : `/students/${item.id}`
-                                              }
-                                              className="text-indigo-600 hover:text-indigo-800"
-                                              title="Open Profile"
-                                            >
-                                              <ExternalLink className="h-3 w-3" />
-                                            </Link>
-                                          </div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
                     );
                   })}
                 </tbody>
@@ -931,213 +756,6 @@ export default function AgentsPage() {
                 Print Statement
               </Button>
               <Button size="sm" onClick={() => setStatementAgent(null)}>
-                Close
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* View Associated Leads & Students / Candidates Modal */}
-      {associatedAgent && (
-        <Modal
-          isOpen={!!associatedAgent}
-          onClose={() => setAssociatedAgent(null)}
-          title={
-            activeSector === 'JOBS'
-              ? `Referred Leads & Candidates: ${associatedAgent.name}`
-              : `Referred Leads & Students: ${associatedAgent.name}`
-          }
-          size="lg"
-        >
-          <div className="space-y-4">
-            {/* Agent Summary Banner */}
-            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
-                  {associatedAgent.name.charAt(0).toUpperCase()}
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-900">{associatedAgent.name}</h4>
-                  <p className="text-[11px] text-slate-500">
-                    {associatedAgent.agencyName || 'Referral Partner'} • {associatedAgent.phone || associatedAgent.branch || defaultBranch}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant={activeSector === 'JOBS' ? 'orange' : 'danger'}>
-                  {activeSector === 'JOBS' ? 'Recruitment Sector' : 'Education Sector'}
-                </Badge>
-                <span className="text-[11px] font-semibold text-slate-600 bg-white px-2 py-1 rounded-md border border-slate-200">
-                  Leads: {associatedData?.referredLeads?.length || 0} •{' '}
-                  {activeSector === 'JOBS'
-                    ? `Candidates: ${associatedData?.referredCandidates?.length || 0}`
-                    : `Students: ${associatedData?.referredStudents?.length || 0}`}
-                </span>
-              </div>
-            </div>
-
-            {/* Filter Tabs */}
-            {!isLoadingAssociated && (
-              <div className="flex items-center gap-2 border-b border-slate-200 pb-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setAssociatedTab('ALL')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                    associatedTab === 'ALL'
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-                >
-                  All ({(associatedData?.referredLeads?.length || 0) + (activeSector === 'JOBS' ? associatedData?.referredCandidates?.length || 0 : associatedData?.referredStudents?.length || 0)})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAssociatedTab('LEADS')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                    associatedTab === 'LEADS'
-                      ? 'bg-amber-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-                >
-                  Referred Leads ({associatedData?.referredLeads?.length || 0})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAssociatedTab('CONVERTED')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                    associatedTab === 'CONVERTED'
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-                >
-                  {activeSector === 'JOBS'
-                    ? `Candidates (${associatedData?.referredCandidates?.length || 0})`
-                    : `Referred Students (${associatedData?.referredStudents?.length || 0})`}
-                </button>
-              </div>
-            )}
-
-            {isLoadingAssociated ? (
-              <div className="flex min-h-[200px] items-center justify-center">
-                <LoadingSpinner />
-              </div>
-            ) : (() => {
-              const leadsRows = associatedData?.referredLeads || [];
-              const convertedRows =
-                activeSector === 'JOBS'
-                  ? associatedData?.referredCandidates || []
-                  : associatedData?.referredStudents || [];
-              const displayedRows =
-                associatedTab === 'LEADS'
-                  ? leadsRows
-                  : associatedTab === 'CONVERTED'
-                  ? convertedRows
-                  : [...convertedRows, ...leadsRows];
-
-              if (displayedRows.length === 0) {
-                return (
-                  <div className="p-8 text-center border border-dashed rounded-xl space-y-2">
-                    <div className="h-10 w-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                      {activeSector === 'JOBS' ? <Briefcase className="h-5 w-5" /> : <GraduationCap className="h-5 w-5" />}
-                    </div>
-                    <h4 className="text-sm font-semibold text-slate-800">
-                      No referred records found for this agent partner
-                    </h4>
-                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                      Leads and converted records linked to this agent will appear here automatically.
-                    </p>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="overflow-x-auto rounded-xl border border-slate-200 max-h-[380px] overflow-y-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider sticky top-0">
-                      <tr>
-                        <th className="py-2.5 px-3">Name & Code</th>
-                        <th className="py-2.5 px-3">Type</th>
-                        <th className="py-2.5 px-3">Contact</th>
-                        <th className="py-2.5 px-3">{activeSector === 'JOBS' ? 'Job Role & Industry' : 'Course & College'}</th>
-                        <th className="py-2.5 px-3">Status</th>
-                        <th className="py-2.5 px-3">{activeSector === 'JOBS' ? 'Date' : 'Fee Status / Comm'}</th>
-                        <th className="py-2.5 px-3 text-right">Profile</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {displayedRows.map((r: any) => {
-                        const isLead = r.type === 'REFERRED_LEAD';
-                        const profileHref = isLead
-                          ? `/leads/${r.id}`
-                          : r.type === 'CANDIDATE' || activeSector === 'JOBS'
-                          ? `/job-candidates/${r.id}`
-                          : `/students/${r.id}`;
-                        const typeLabel =
-                          r.type === 'REFERRED_LEAD'
-                            ? 'Referred Lead'
-                            : r.type === 'CANDIDATE'
-                            ? 'Candidate'
-                            : 'Student';
-
-                        return (
-                          <tr key={`${r.type}-${r.id}`} className="hover:bg-slate-50/60 transition-colors">
-                            <td className="py-2.5 px-3">
-                              <span className="font-semibold text-slate-900 block">{r.name}</span>
-                              <span className="font-mono text-[10px] text-slate-400 block">{r.code}</span>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <Badge variant={isLead ? 'orange' : 'purple'} size="sm">
-                                {typeLabel}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600">
-                              <span>{r.phone || '—'}</span>
-                              {r.email && <span className="text-[10px] text-slate-400 block">{r.email}</span>}
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-700">
-                              <span className="font-medium block">{r.roleOrCourse}</span>
-                              <span className="text-[10px] text-slate-400 block">{r.subDetail}</span>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700 border border-slate-200">
-                                {r.status?.replace(/_/g, ' ')}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600">
-                              {activeSector === 'JOBS' || isLead ? (
-                                <span>{formatDate(r.date)}</span>
-                              ) : (
-                                <div>
-                                  <span className="font-semibold block">{r.feeStatus || '—'}</span>
-                                  {r.commissionAmount && (
-                                    <span className="text-[10px] text-emerald-700 font-bold block">
-                                      Comm: ₹{r.commissionAmount.toLocaleString()}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-right">
-                              <Link
-                                href={profileHref}
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline"
-                              >
-                                <span>{isLead ? 'View Lead' : '360°'}</span>
-                                <ExternalLink className="h-3 w-3" />
-                              </Link>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              );
-            })()}
-
-            <div className="flex justify-end pt-2 border-t border-slate-100">
-              <Button size="sm" onClick={() => setAssociatedAgent(null)}>
                 Close
               </Button>
             </div>

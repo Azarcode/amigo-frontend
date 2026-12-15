@@ -10,7 +10,6 @@ import {
 export const DOCUMENT_KEYS = {
   configs: (params?: QueryDocumentConfigsParams) => ['document-configs', params] as const,
   config: (id: string) => ['document-config', id] as const,
-  statusTracking: (params?: any) => ['document-status-tracking', params] as const,
   studentLinks: (studentId: string) => ['student-document-links', studentId] as const,
   publicPortal: (token: string) => ['public-document-portal', token] as const,
 };
@@ -29,7 +28,6 @@ export function useCreateDocumentConfig() {
     mutationFn: (data: CreateDocumentConfigInput) => documentsApi.createConfig(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['document-configs'] });
-      queryClient.invalidateQueries({ queryKey: ['document-status-tracking'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });
@@ -43,7 +41,6 @@ export function useUpdateDocumentConfig() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['document-configs'] });
       queryClient.invalidateQueries({ queryKey: DOCUMENT_KEYS.config(variables.id) });
-      queryClient.invalidateQueries({ queryKey: ['document-status-tracking'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });
@@ -55,7 +52,6 @@ export function useToggleDocumentConfig() {
     mutationFn: (id: string) => documentsApi.toggleConfig(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['document-configs'] });
-      queryClient.invalidateQueries({ queryKey: ['document-status-tracking'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });
@@ -67,22 +63,12 @@ export function useDeleteDocumentConfig() {
     mutationFn: (id: string) => documentsApi.deleteConfig(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['document-configs'] });
-      queryClient.invalidateQueries({ queryKey: ['document-status-tracking'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });
 }
 
-// 2. Status Tracking Hook
-export function useDocumentStatusTracking(params?: any, options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: DOCUMENT_KEYS.statusTracking(params),
-    queryFn: () => documentsApi.getStatusTracking(params),
-    enabled: options?.enabled ?? true,
-  });
-}
-
-// 3. Shareable Upload Link Hooks
+// 2. Shareable Upload Link Hooks
 export function useStudentDocumentLinks(studentId: string) {
   return useQuery({
     queryKey: DOCUMENT_KEYS.studentLinks(studentId),
@@ -107,7 +93,6 @@ export function useGenerateDocumentLink() {
       queryClient.invalidateQueries({
         queryKey: DOCUMENT_KEYS.studentLinks(variables.studentId),
       });
-      queryClient.invalidateQueries({ queryKey: ['document-status-tracking'] });
     },
   });
 }
@@ -126,7 +111,6 @@ export function useRevokeDocumentLink() {
       queryClient.invalidateQueries({
         queryKey: DOCUMENT_KEYS.studentLinks(variables.studentId),
       });
-      queryClient.invalidateQueries({ queryKey: ['document-status-tracking'] });
     },
   });
 }
@@ -149,7 +133,6 @@ export function useVerifyDocument() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['students', variables.studentId] });
       queryClient.invalidateQueries({ queryKey: ['student', variables.studentId] });
-      queryClient.invalidateQueries({ queryKey: ['document-status-tracking'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });

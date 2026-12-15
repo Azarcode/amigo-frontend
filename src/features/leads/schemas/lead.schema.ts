@@ -38,6 +38,7 @@ export const createLeadSchema = z.object({
     .optional()
     .or(z.literal('')),
   areaPreferred: z.string().trim().optional().or(z.literal('')),
+  academicYear: z.string().trim().optional().or(z.literal('')),
 
   // Job Sector
   currentLocation: z.string().trim().optional().or(z.literal('')),

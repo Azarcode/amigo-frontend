@@ -58,6 +58,7 @@ export default function LeadsPage() {
       calledById: undefined,
       courseDemanded: undefined,
       branch: undefined,
+      academicYear: undefined,
     });
   };
 

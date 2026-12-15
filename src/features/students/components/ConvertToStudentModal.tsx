@@ -20,6 +20,10 @@ import { Lead, StudyMode } from '@/features/leads/types/lead.types';
 import { getErrorMessage } from '@/lib/api/errors';
 import { useConvertLead } from '../hooks/useStudents';
 import { Student } from '../types/student.types';
+import {
+  calculateStructureTotalFee,
+  findMatchingFeeStructure,
+} from '../utils/feeStructure';
 
 export interface ConvertToStudentModalProps {
   isOpen: boolean;
@@ -54,15 +58,13 @@ export function ConvertToStudentModal({
   }, [isOpen, lead.areaPreferred, colleges]);
 
   const selectedCollege = colleges.find((c: any) => c.name === selectedCollegeName);
-  const collegeStructures = (feeStructures || []).filter(
-    (fs: any) => selectedCollege && fs.collegeId === selectedCollege.id,
+  const matchedStructure = findMatchingFeeStructure(
+    feeStructures,
+    selectedCollege?.name || selectedCollegeName,
+    lead.courseDemanded,
+    lead.academicYear,
   );
-  const matchedStructure =
-    collegeStructures.find(
-      (fs: any) =>
-        lead.courseDemanded &&
-        fs.course?.name?.toLowerCase() === lead.courseDemanded.trim().toLowerCase(),
-    ) || collegeStructures[0];
+  const matchedStructureFee = calculateStructureTotalFee(matchedStructure);
 
   const isAlreadyConverted =
     lead.leadStatus === 'CONVERTED' || !!lead.student || !!convertedStudent;
@@ -72,7 +74,7 @@ export function ConvertToStudentModal({
 
   const handleConvert = async () => {
     try {
-      const autoFee = matchedStructure ? Number(matchedStructure.totalFee || 0) : undefined;
+      const autoFee = matchedStructure ? matchedStructureFee : undefined;
       const student = await convertMutation.mutateAsync({
         leadId: lead.id,
         name: lead.studentName,
@@ -252,7 +254,7 @@ export function ConvertToStudentModal({
                     Auto-applying configured fee ({matchedStructure.course?.name || 'Package'})
                   </span>
                   <strong className="font-mono">
-                    ₹{Number(matchedStructure.totalFee || 0).toLocaleString('en-IN')}
+                    ₹{matchedStructureFee.toLocaleString('en-IN')}
                   </strong>
                 </div>
               )}

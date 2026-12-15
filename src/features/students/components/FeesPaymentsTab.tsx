@@ -10,6 +10,7 @@ import {
   Download,
   Eye,
   Filter,
+  Pencil,
   Plus,
   Printer,
   RotateCcw,
@@ -29,7 +30,7 @@ import {
 } from '@/components/common/Table';
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useCollegeFee, useFeeStructures } from '@/features/education/hooks/useEducation';
+import { useFeeStructures } from '@/features/education/hooks/useEducation';
 import { exportToCsv, formatDate } from '@/lib/utils';
 import { DeletePaymentModal } from './DeletePaymentModal';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
@@ -44,6 +45,10 @@ import {
   getPaymentDirectionMeta,
   normalizePaymentParty,
 } from '../utils/paymentDirection';
+import {
+  calculateStructureTotalFee,
+  findMatchingFeeStructure,
+} from '../utils/feeStructure';
 
 export interface FeesPaymentsTabProps {
   student: Student;
@@ -51,34 +56,66 @@ export interface FeesPaymentsTabProps {
 
 export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
   const toast = useToast();
-  const { isSuperAdmin, isPrivileged, canAccessCollegeFees } = useAuth();
+  const { isSuperAdmin, isPrivileged } = useAuth();
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [editingPayment, setEditingPayment] = useState<StudentPayment | null>(null);
   const [isFeeDeadlineOpen, setIsFeeDeadlineOpen] = useState(false);
   const [paymentToDelete, setPaymentToDelete] = useState<StudentPayment | null>(null);
   const [proofKeyToView, setProofKeyToView] = useState<string | null>(null);
   const [filterFrom, setFilterFrom] = useState<'ALL' | PaymentParty>('ALL');
   const [filterTo, setFilterTo] = useState<'ALL' | PaymentParty>('ALL');
 
-  const { data: studentCollegeFee } = useCollegeFee(
-    canAccessCollegeFees || isSuperAdmin ? student.id : '',
-  );
   const { data: feeStructures } = useFeeStructures();
-  const matchedCollegeStructure =
-    (feeStructures || []).find((fs: any) => {
-      const colMatch =
-        student.collegePreferred &&
-        fs.college?.name?.toLowerCase() === student.collegePreferred.trim().toLowerCase();
-      if (!colMatch) return false;
-      if (!student.courseSelected) return true;
-      return fs.course?.name?.toLowerCase() === student.courseSelected.trim().toLowerCase();
-    }) ||
-    (feeStructures || []).find(
-      (fs: any) =>
-        student.collegePreferred &&
-        fs.college?.name?.toLowerCase() === student.collegePreferred.trim().toLowerCase(),
-    );
+  const matchedCollegeStructure = useMemo(
+    () =>
+      findMatchingFeeStructure(
+        feeStructures,
+        student.collegePreferred,
+        student.courseSelected,
+        student.academicYear,
+      ),
+    [feeStructures, student.collegePreferred, student.courseSelected, student.academicYear],
+  );
+  const matchedStructureTotalFee = calculateStructureTotalFee(matchedCollegeStructure);
 
   const allPayments = useMemo(() => student.payments ?? [], [student.payments]);
+
+  const discountAmount = Math.max(0, Number(student.discountAmount || 0));
+
+  const grossTotalFee = useMemo(() => {
+    if (matchedStructureTotalFee > 0 && (student.originalFee ?? 0) === 0 && student.totalFee === 0) {
+      return matchedStructureTotalFee;
+    }
+    if ((student.originalFee ?? 0) > 0) {
+      return Math.max(0, Number(student.originalFee || 0));
+    }
+    return Math.max(0, Number(student.totalFee || 0)) + discountAmount;
+  }, [matchedStructureTotalFee, student.originalFee, student.totalFee, discountAmount]);
+
+  const effectiveTotalFee = Math.max(0, grossTotalFee - discountAmount);
+
+  const effectiveTotalPaid = useMemo(() => {
+    if (allPayments.length === 0) return Math.max(0, Number(student.feePaid || 0));
+    let paidTowardsFee = 0;
+    let refundedToStudent = 0;
+    for (const p of allPayments) {
+      if (p.paymentStatus && p.paymentStatus !== 'PAID') continue;
+      const from = normalizePaymentParty(p.paymentFrom, 'STUDENT');
+      const to = normalizePaymentParty(p.paymentTo, 'AMIGO');
+      if (from === to) continue;
+      if (from === 'STUDENT') paidTowardsFee += Number(p.amount || 0);
+      else if (to === 'STUDENT') refundedToStudent += Number(p.amount || 0);
+    }
+    return Math.max(0, paidTowardsFee - refundedToStudent);
+  }, [allPayments, student.feePaid]);
+
+  const effectiveBalanceDue = Math.max(0, grossTotalFee - discountAmount - effectiveTotalPaid);
+
+  const effectiveFeeStatus = useMemo(() => {
+    if (effectiveTotalFee > 0 && effectiveTotalPaid >= effectiveTotalFee) return 'PAID' as const;
+    if (effectiveTotalPaid > 0) return 'PARTIALLY_PAID' as const;
+    return 'PENDING' as const;
+  }, [effectiveTotalFee, effectiveTotalPaid]);
 
   const filteredPayments = useMemo(() => {
     return allPayments.filter((p) => {
@@ -113,8 +150,8 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
   const isFiltered = filterFrom !== 'ALL' || filterTo !== 'ALL';
 
   const percentagePaid =
-    student.totalFee > 0
-      ? Math.min(100, Math.round((student.feePaid / student.totalFee) * 100))
+    effectiveTotalFee > 0
+      ? Math.min(100, Math.round((effectiveTotalPaid / effectiveTotalFee) * 100))
       : 0;
 
   const handleExportPaymentsCsv = () => {
@@ -195,39 +232,34 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
             </strong>
           </div>
           <div>
-            <span className="text-slate-500">Total Agreed Fee:</span>{' '}
+            <span className="text-slate-500">Total Fee:</span>{' '}
             <strong className="text-slate-900 block">
-              ₹{student.totalFee.toLocaleString('en-IN')}
+              ₹{effectiveTotalFee.toLocaleString('en-IN')}
             </strong>
           </div>
           <div>
-            <span className="text-slate-500">Current Balance:</span>{' '}
+            <span className="text-slate-500">Balance Due:</span>{' '}
             <strong className="text-rose-600 block">
-              ₹{student.feeBalance.toLocaleString('en-IN')}
+              ₹{effectiveBalanceDue.toLocaleString('en-IN')}
             </strong>
           </div>
         </div>
       </div>
 
       {/* KPI Financial Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <Card className="border border-slate-200 shadow-2xs">
           <CardContent className="p-3.5 flex items-center justify-between">
             <div>
               <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                Final Payable Fee
+                Total Fee
               </span>
               <span className="text-lg font-bold text-slate-900 mt-0.5 block">
-                ₹{student.totalFee.toLocaleString('en-IN')}
+                ₹{grossTotalFee.toLocaleString('en-IN')}
               </span>
-              {(student.discountAmount ?? 0) > 0 && (
-                <span className="text-[10px] text-amber-700 font-medium block mt-0.5">
-                  Orig: ₹
-                  {(student.originalFee && student.originalFee > 0
-                    ? student.originalFee
-                    : student.totalFee + (student.discountAmount || 0)
-                  ).toLocaleString('en-IN')}{' '}
-                  • Disc: -₹{(student.discountAmount || 0).toLocaleString('en-IN')}
+              {discountAmount > 0 && (
+                <span className="text-[10px] text-slate-500 font-medium block mt-0.5">
+                  Payable: ₹{effectiveTotalFee.toLocaleString('en-IN')}
                 </span>
               )}
             </div>
@@ -240,11 +272,27 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
         <Card className="border border-slate-200 shadow-2xs">
           <CardContent className="p-3.5 flex items-center justify-between">
             <div>
+              <span className="text-[10px] font-semibold text-amber-600 uppercase tracking-wider block">
+                Discount
+              </span>
+              <span className="text-lg font-bold text-amber-700 mt-0.5 block">
+                ₹{discountAmount.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-sm">
+              %
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border border-slate-200 shadow-2xs">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div>
               <span className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wider block">
-                Total Fee Paid
+                Total Paid
               </span>
               <span className="text-lg font-bold text-emerald-700 mt-0.5 block">
-                ₹{student.feePaid.toLocaleString('en-IN')}
+                ₹{effectiveTotalPaid.toLocaleString('en-IN')}
               </span>
             </div>
             <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -260,7 +308,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                 Balance Due
               </span>
               <span className="text-lg font-bold text-rose-700 mt-0.5 block">
-                ₹{student.feeBalance.toLocaleString('en-IN')}
+                ₹{effectiveBalanceDue.toLocaleString('en-IN')}
               </span>
             </div>
             <div className="h-9 w-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -276,7 +324,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                 Payment Status
               </span>
               <div className="mt-1">
-                <PaymentStatusBadge status={student.feeStatus} />
+                <PaymentStatusBadge status={effectiveFeeStatus} />
               </div>
             </div>
             <div className="h-9 w-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
@@ -305,13 +353,13 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
           />
         </div>
         <div className="flex justify-between text-[10px] text-slate-400 pt-0.5">
-          <span>₹{student.feePaid.toLocaleString('en-IN')} collected from student</span>
-          <span>₹{student.feeBalance.toLocaleString('en-IN')} remaining</span>
+          <span>₹{effectiveTotalPaid.toLocaleString('en-IN')} paid</span>
+          <span>₹{effectiveBalanceDue.toLocaleString('en-IN')} remaining</span>
         </div>
       </div>
 
-      {/* Institutional / College Fee Breakdown (Configured or Assigned) */}
-      {(studentCollegeFee || matchedCollegeStructure) && (
+      {/* Institutional / College Fee Breakdown (Configured) */}
+      {matchedCollegeStructure && (
         <div className="bg-indigo-50/50 p-4 rounded-xl border border-indigo-200/80 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -320,91 +368,41 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
               </div>
               <div>
                 <h3 className="text-xs font-bold text-slate-900">
-                  Institutional / College Fee Breakdown
+                  College Fee Structure
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  {studentCollegeFee?.collegeName ||
-                    matchedCollegeStructure?.college?.name ||
-                    student.collegePreferred}{' '}
+                  {matchedCollegeStructure.college?.name || student.collegePreferred}{' '}
                   •{' '}
-                  {studentCollegeFee?.courseName ||
-                    matchedCollegeStructure?.course?.name ||
-                    student.courseSelected ||
-                    'Course'}
+                  {matchedCollegeStructure.course?.name || student.courseSelected || 'Course'}
+                  {matchedCollegeStructure.academicYear
+                    ? ` • ${matchedCollegeStructure.academicYear}`
+                    : ''}
                 </p>
               </div>
             </div>
-            <Badge variant={studentCollegeFee ? 'purple' : 'info'}>
-              {studentCollegeFee
-                ? `Institutional Total: ₹${Number(studentCollegeFee.totalCollegeFee || 0).toLocaleString('en-IN')}`
-                : `Configured Schedule: ₹${Number(matchedCollegeStructure?.totalFee || 0).toLocaleString('en-IN')}`}
+            <Badge variant="info">
+              Total Course Fee: ₹{matchedStructureTotalFee.toLocaleString('en-IN')}
             </Badge>
           </div>
 
-          {(() => {
-            const src = studentCollegeFee || matchedCollegeStructure;
-            const totalAmt = studentCollegeFee
-              ? Number(studentCollegeFee.totalCollegeFee || 0)
-              : Number(matchedCollegeStructure?.totalFee || 0);
-            return (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                <div className="bg-white px-2.5 py-2 rounded-lg border border-indigo-100">
-                  <span className="text-[10px] text-slate-500 block">Tuition Fee</span>
-                  <strong className="text-slate-900">
-                    ₹{Number(src?.tuitionFee || 0).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-                <div className="bg-white px-2.5 py-2 rounded-lg border border-indigo-100">
-                  <span className="text-[10px] text-slate-500 block">Admission Fee</span>
-                  <strong className="text-slate-900">
-                    ₹{Number(src?.admissionFee || 0).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-                <div className="bg-white px-2.5 py-2 rounded-lg border border-indigo-100">
-                  <span className="text-[10px] text-slate-500 block">University Fee</span>
-                  <strong className="text-slate-900">
-                    ₹{Number(src?.universityFee || 0).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-                <div className="bg-white px-2.5 py-2 rounded-lg border border-indigo-100">
-                  <span className="text-[10px] text-slate-500 block">Eligibility Fee</span>
-                  <strong className="text-slate-900">
-                    ₹{Number(src?.eligibilityFee || 0).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-                <div className="bg-white px-2.5 py-2 rounded-lg border border-indigo-100">
-                  <span className="text-[10px] text-slate-500 block">Registration Fee</span>
-                  <strong className="text-slate-900">
-                    ₹{Number(src?.registrationFee || 0).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-                <div className="bg-white px-2.5 py-2 rounded-lg border border-indigo-100">
-                  <span className="text-[10px] text-slate-500 block">Exam Fee</span>
-                  <strong className="text-slate-900">
-                    ₹{Number(src?.examFee || 0).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-                <div className="bg-white px-2.5 py-2 rounded-lg border border-indigo-100">
-                  <span className="text-[10px] text-slate-500 block">Other / Misc Fee</span>
-                  <strong className="text-slate-900">
-                    ₹{Number(src?.otherFee || 0).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-                <div className="bg-indigo-900 text-white px-2.5 py-2 rounded-lg">
-                  <span className="text-[10px] text-indigo-200 block">
-                    {studentCollegeFee ? 'College Balance' : 'Standard Package'}
-                  </span>
-                  <strong>
-                    ₹
-                    {(studentCollegeFee
-                      ? Number(studentCollegeFee.collegeFeeBalance || 0)
-                      : totalAmt
-                    ).toLocaleString('en-IN')}
-                  </strong>
-                </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+            {(matchedCollegeStructure.yearlyFees || []).map((amount: number, idx: number) => (
+              <div key={idx} className="bg-white px-2.5 py-2 rounded-lg border border-indigo-100">
+                <span className="text-[10px] text-slate-500 block">
+                  {idx === 0 ? '1st' : idx === 1 ? '2nd' : idx === 2 ? '3rd' : `${idx + 1}th`} Year Fee
+                </span>
+                <strong className="text-slate-900">
+                  ₹{Number(amount || 0).toLocaleString('en-IN')}
+                </strong>
               </div>
-            );
-          })()}
+            ))}
+            <div className="bg-indigo-900 text-white px-2.5 py-2 rounded-lg">
+              <span className="text-[10px] text-indigo-200 block">Total Course Fee</span>
+              <strong>
+                ₹{matchedStructureTotalFee.toLocaleString('en-IN')}
+              </strong>
+            </div>
+          </div>
         </div>
       )}
 
@@ -690,6 +688,17 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                               Proof
                             </Button>
                           )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => setEditingPayment(payment)}
+                            className="text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 h-7 px-2 text-xs font-semibold cursor-pointer"
+                            title="Edit Payment"
+                          >
+                            <Pencil className="h-3.5 w-3.5 mr-1" />
+                            Edit
+                          </Button>
                           {(isSuperAdmin || isPrivileged) && (
                             <Button
                               type="button"
@@ -714,13 +723,17 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
         )}
       </div>
 
-      {isPaymentModalOpen && (
+      {(isPaymentModalOpen || !!editingPayment) && (
         <RecordPaymentModal
-          isOpen={isPaymentModalOpen}
-          onClose={() => setIsPaymentModalOpen(false)}
+          isOpen={isPaymentModalOpen || !!editingPayment}
+          onClose={() => {
+            setIsPaymentModalOpen(false);
+            setEditingPayment(null);
+          }}
           studentId={student.id}
-          totalFee={student.totalFee}
-          remainingBalance={student.feeBalance}
+          totalFee={effectiveTotalFee}
+          remainingBalance={effectiveBalanceDue}
+          editingPayment={editingPayment}
         />
       )}
 

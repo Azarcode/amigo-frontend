@@ -2,7 +2,6 @@ import { apiClient } from '@/lib/api/client';
 import {
   CreateDocumentConfigInput,
   DocumentConfig,
-  DocumentStatusTrackingResponse,
   DocumentUploadLink,
   DocumentVerificationStatus,
   PublicPortalData,
@@ -83,14 +82,6 @@ export const documentsApi = {
       `/students/${studentId}/documents/${documentId}/verify`,
       data,
     );
-    return res.data;
-  },
-
-  // Status Tracking
-  getStatusTracking: async (params?: any): Promise<DocumentStatusTrackingResponse> => {
-    const res = await apiClient.get<DocumentStatusTrackingResponse>('/documents/status', {
-      params,
-    });
     return res.data;
   },
 

@@ -43,9 +43,6 @@ export function getPaymentDirectionValidationError(
   from: PaymentParty,
   to: PaymentParty,
 ): string | null {
-  if (from === to) {
-    return `From (${PAYMENT_PARTY_LABELS[from]}) and To (${PAYMENT_PARTY_LABELS[to]}) cannot be the same category.`;
-  }
   if (from === 'COLLEGE' && to === 'AGENT') {
     return 'Direct College to Agent transfers are not valid in a student payment ledger.';
   }
@@ -135,6 +132,20 @@ export function getPaymentDirectionMeta(
       categoryLabel: 'Agent Refund',
       summaryHint: 'Refunded by Agent to Student • Adjusts net fee paid',
       affectsStudentBalance: 'REFUND',
+    };
+  }
+  if (from === 'STUDENT' && to === 'STUDENT') {
+    return {
+      categoryLabel: 'Student → Student Transfer',
+      summaryHint: 'Internal student transfer/adjustment • Does not double-count net fee paid',
+      affectsStudentBalance: 'NONE',
+    };
+  }
+  if (from === 'COLLEGE' && to === 'COLLEGE') {
+    return {
+      categoryLabel: 'College → College Transfer',
+      summaryHint: 'Inter-college / institutional transfer • Tracked in ledger without altering student fee paid',
+      affectsStudentBalance: 'NONE',
     };
   }
   return {

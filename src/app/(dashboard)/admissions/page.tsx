@@ -25,7 +25,7 @@ import { Modal } from '@/components/common/Modal';
 import { Pagination } from '@/components/common/Pagination';
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useAdmissions, useUpdateAdmissionStatus } from '@/features/education/hooks/useEducation';
+import { useAcademicYears, useAdmissions, useUpdateAdmissionStatus } from '@/features/education/hooks/useEducation';
 import { useBranchAccess } from '@/lib/constants/branches';
 import { formatDate } from '@/lib/utils';
 
@@ -53,6 +53,7 @@ export default function AdmissionsPage() {
   const [selectedStatus, setSelectedStatus] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
   const [selectedBranch, setSelectedBranch] = useState('');
+  const { academicYears } = useAcademicYears(selectedYear ? [selectedYear] : undefined);
 
   // Status update modal state
   const [activeStudent, setActiveStudent] = useState<any>(null);
@@ -206,9 +207,11 @@ export default function AdmissionsPage() {
                 className="py-2 px-3 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 focus:outline-none"
               >
                 <option value="">All Academic Years</option>
-                <option value="2026-2027">2026-2027</option>
-                <option value="2025-2026">2025-2026</option>
-                <option value="2024-2025">2024-2025</option>
+                {academicYears.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
               </select>
 
               {(search || selectedStatus || selectedYear || selectedBranch) && (

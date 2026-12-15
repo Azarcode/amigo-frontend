@@ -8,8 +8,6 @@ export interface CreateUserDto {
   role?: Role;
   status?: UserStatus;
   allowedSectors?: string[];
-  canAccessAmigoFees?: boolean;
-  canAccessCollegeFees?: boolean;
   canAccessGroupChat?: boolean;
   allowedBranches?: string[];
 }

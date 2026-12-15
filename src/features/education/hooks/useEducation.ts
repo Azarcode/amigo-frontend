@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getDefaultAcademicYears, mergeAcademicYears } from '@/lib/constants/academic-years';
 import { educationApi } from '../api/education.api';
 
 export function useEducationDashboard(params?: Record<string, any>) {
@@ -46,10 +48,44 @@ export function useBranches() {
   });
 }
 
+export function useAcademicYears(extraYears?: Array<string | null | undefined>) {
+  const query = useQuery({
+    queryKey: ['education', 'academic-years'],
+    queryFn: () => educationApi.getAcademicYears(),
+    staleTime: 60_000,
+  });
+
+  const extraKey = (extraYears || []).filter(Boolean).join('|');
+  const academicYears = useMemo(
+    () => mergeAcademicYears(getDefaultAcademicYears(), query.data, extraYears),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query.data, extraKey],
+  );
+
+  return {
+    ...query,
+    academicYears,
+  };
+}
+
 export function useFeeStructures(params?: Record<string, any>) {
   return useQuery({
     queryKey: ['education', 'fee-structures', params],
     queryFn: () => educationApi.getFeeStructures(params),
+  });
+}
+
+export function useFeeLedger(params?: Record<string, any>) {
+  return useQuery({
+    queryKey: ['education', 'fee-ledger', params],
+    queryFn: () => educationApi.getFeeLedger(params),
+  });
+}
+
+export function useFeeTracking(params?: Record<string, any>) {
+  return useQuery({
+    queryKey: ['education', 'fee-tracking', params],
+    queryFn: () => educationApi.getFeeTracking(params),
   });
 }
 
@@ -60,6 +96,10 @@ export function useUpdateFeeStructure() {
       educationApi.updateFeeStructure(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['education', 'fee-structures'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'academic-years'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-tracking'] });
+      queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });
 }
@@ -87,90 +127,6 @@ export function useUpdateAdmissionStatus() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['education', 'admissions'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
-    },
-  });
-}
-
-// AMIGO Fees
-export function useAmigoFees(params?: Record<string, any>) {
-  return useQuery({
-    queryKey: ['education', 'fees', 'amigo', params],
-    queryFn: () => educationApi.getAmigoFees(params),
-  });
-}
-
-export function useAmigoFee(studentId: string) {
-  return useQuery({
-    queryKey: ['education', 'fees', 'amigo', studentId],
-    queryFn: () => educationApi.getAmigoFeeByStudentId(studentId),
-    enabled: !!studentId,
-  });
-}
-
-export function useRecordAmigoPayment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ studentId, data }: { studentId: string; data: any }) =>
-      educationApi.recordAmigoFeePayment(studentId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['education', 'fees', 'amigo'] });
-      queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
-      queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
-    },
-  });
-}
-
-export function useDeleteAmigoPayment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ paymentId, reason }: { paymentId: string; reason: string }) =>
-      educationApi.deleteAmigoFeePayment(paymentId, reason),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['education', 'fees', 'amigo'] });
-      queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
-      queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
-    },
-  });
-}
-
-// College Fees
-export function useCollegeFees(params?: Record<string, any>) {
-  return useQuery({
-    queryKey: ['education', 'fees', 'college', params],
-    queryFn: () => educationApi.getCollegeFees(params),
-  });
-}
-
-export function useCollegeFee(studentId: string) {
-  return useQuery({
-    queryKey: ['education', 'fees', 'college', studentId],
-    queryFn: () => educationApi.getCollegeFeeByStudentId(studentId),
-    enabled: !!studentId,
-  });
-}
-
-export function useRecordCollegePayment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ studentId, data }: { studentId: string; data: any }) =>
-      educationApi.recordCollegeFeePayment(studentId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['education', 'fees', 'college'] });
-      queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
-      queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
-    },
-  });
-}
-
-export function useDeleteCollegePayment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ paymentId, reason }: { paymentId: string; reason: string }) =>
-      educationApi.deleteCollegeFeePayment(paymentId, reason),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['education', 'fees', 'college'] });
-      queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
-      queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
     },
   });
 }

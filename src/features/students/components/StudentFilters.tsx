@@ -6,6 +6,7 @@ import { Button } from '@/components/common/Button';
 import { Select } from '@/components/common/Select';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useUsers } from '@/features/users/hooks/useUsers';
+import { useAcademicYears } from '@/features/education/hooks/useEducation';
 import { useBranchAccess } from '@/lib/constants/branches';
 import {
   AdmissionStatus,
@@ -52,6 +53,7 @@ export function StudentFilters({
 }: StudentFiltersProps) {
   const { isPrivileged } = useAuth();
   const { isSuperAdmin, accessibleBranches } = useBranchAccess();
+  const { academicYears } = useAcademicYears([filters.academicYear]);
   const { data: usersData } = useUsers(isPrivileged ? { limit: 100 } : undefined);
 
   // Local state for search input to allow user to type and click search / hit Enter
@@ -88,7 +90,8 @@ export function StudentFilters({
       filters.branch ||
       filters.assignedAgentId ||
       filters.collegePreferred ||
-      filters.courseSelected,
+      filters.courseSelected ||
+      filters.academicYear,
   );
 
   return (
@@ -237,6 +240,25 @@ export function StudentFilters({
             placeholder="Filter by college..."
             className="h-8 px-3 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 w-36 sm:w-44 focus:ring-1 focus:ring-rose-500 focus:border-rose-500 focus:outline-none"
           />
+
+          <select
+            aria-label="Filter students by academic year"
+            value={filters.academicYear || ''}
+            onChange={(e) =>
+              onFilterChange({
+                academicYear: e.target.value || undefined,
+                page: 1,
+              })
+            }
+            className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:ring-1 focus:ring-rose-500 focus:border-rose-500 focus:outline-none"
+          >
+            <option value="">All Academic Years</option>
+            {academicYears.map((yr) => (
+              <option key={yr} value={yr}>
+                {yr}
+              </option>
+            ))}
+          </select>
 
           {(isSuperAdmin || accessibleBranches.length > 1) && (
             <select

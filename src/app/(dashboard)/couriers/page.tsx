@@ -8,12 +8,12 @@ export default function CouriersRedirectPage() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace('/status-tracking');
+    router.replace('/students');
   }, [router]);
 
   return (
     <div className="py-20 flex justify-center">
-      <LoadingSpinner size="lg" message="Redirecting to Status Tracking..." />
+      <LoadingSpinner size="lg" message="Redirecting..." />
     </div>
   );
 }

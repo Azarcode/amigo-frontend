@@ -76,6 +76,7 @@ export function useCreateLead() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ['education', 'agents'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'academic-years'] });
     },
   });
 }
@@ -89,6 +90,7 @@ export function useUpdateLead() {
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.detail(data.id) });
       queryClient.invalidateQueries({ queryKey: ['education', 'agents'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'academic-years'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });
@@ -103,6 +105,7 @@ export function useUpdateLeadStatus() {
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.detail(data.id) });
       queryClient.invalidateQueries({ queryKey: ['education', 'agents'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'academic-years'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });
@@ -117,6 +120,7 @@ export function useReassignLeadAdmins() {
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.detail(data.id) });
       queryClient.invalidateQueries({ queryKey: ['education', 'agents'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'academic-years'] });
       queryClient.invalidateQueries({ queryKey: ['students'] });
     },
   });

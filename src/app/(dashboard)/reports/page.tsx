@@ -21,7 +21,7 @@ import { Button } from '@/components/common/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useEducationReports } from '@/features/education/hooks/useEducation';
+import { useAcademicYears, useEducationReports } from '@/features/education/hooks/useEducation';
 import { PaymentParty } from '@/features/students/types/student.types';
 import {
   PAYMENT_PARTY_LABELS,
@@ -31,11 +31,12 @@ import {
 import { useBranchAccess } from '@/lib/constants/branches';
 
 export default function ReportsAndAnalyticsPage() {
-  const { isPrivileged, canAccessAmigoFees, canAccessCollegeFees } = useAuth();
+  const { isPrivileged } = useAuth();
   const { isSuperAdmin, accessibleBranches, defaultBranch } = useBranchAccess();
 
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [selectedYear, setSelectedYear] = useState('ALL');
+  const { academicYears } = useAcademicYears(selectedYear !== 'ALL' ? [selectedYear] : undefined);
   const [selectedPaymentFrom, setSelectedPaymentFrom] = useState<'ALL' | PaymentParty>('ALL');
   const [selectedPaymentTo, setSelectedPaymentTo] = useState<'ALL' | PaymentParty>('ALL');
   const [dateRangePreset, setDateRangePreset] = useState<'30D' | '90D' | '6M' | '1Y' | 'ALL'>('6M');
@@ -87,9 +88,9 @@ export default function ReportsAndAnalyticsPage() {
 
     // 1. Monthly Trends
     csvContent += '1. MONTHLY ENQUIRIES & ADMISSIONS TIMELINE\n';
-    csvContent += 'Month,Enquiries,Converted,Admissions,Confirmed Admissions,AMIGO Fees Collected,College Fees Collected\n';
+    csvContent += 'Month,Enquiries,Converted,Admissions,Confirmed Admissions\n';
     (reports.monthlyTrends || []).forEach((t: any) => {
-      csvContent += `"${t.label}",${t.enquiries},${t.converted},${t.admissions},${t.confirmed},${t.amigoCollected},${t.collegeCollected}\n`;
+      csvContent += `"${t.label}",${t.enquiries},${t.converted},${t.admissions},${t.confirmed}\n`;
     });
     csvContent += '\n';
 
@@ -114,23 +115,7 @@ export default function ReportsAndAnalyticsPage() {
     });
     csvContent += '\n';
 
-    // 5. AMIGO Fees Summary
-    if (reports.amigoFeeSummary) {
-      csvContent += '5. AMIGO SERVICE FEES SUMMARY\n';
-      csvContent += `Total Expected,₹${reports.amigoFeeSummary.totalExpected}\n`;
-      csvContent += `Total Collected,₹${reports.amigoFeeSummary.totalCollected}\n`;
-      csvContent += `Total Outstanding,₹${reports.amigoFeeSummary.totalPending}\n\n`;
-    }
-
-    // 6. College Fees Summary
-    if (reports.collegeFeeSummary) {
-      csvContent += '6. COLLEGE INSTITUTIONAL FEES SUMMARY\n';
-      csvContent += `Total Expected,₹${reports.collegeFeeSummary.totalExpected}\n`;
-      csvContent += `Total Remitted,₹${reports.collegeFeeSummary.totalCollected}\n`;
-      csvContent += `Pending Remittance,₹${reports.collegeFeeSummary.totalPending}\n\n`;
-    }
-
-    // 7. Student Discounts Summary
+    // 5. Student Discounts Summary
     if (reports.discountSummary) {
       csvContent += '7. STUDENT FEE & DISCOUNT AUDIT SUMMARY\n';
       csvContent += `Discounted Students,${reports.discountSummary.discountedStudentsCount}\n`;
@@ -164,17 +149,11 @@ export default function ReportsAndAnalyticsPage() {
     (sum: number, e: any) => sum + (e._sum?.amount || 0),
     0,
   );
-  const totalAmigoCollected = reports?.amigoFeeSummary?.totalCollected || 0;
-  const netOperatingProfit = totalAmigoCollected - totalExpenses;
 
   // Compute Max Values for Relative Chart Scaling
   const monthlyTrends = reports?.monthlyTrends || [];
   const maxMonthlyEnquiries = Math.max(1, ...monthlyTrends.map((t: any) => t.enquiries));
   const maxMonthlyAdmissions = Math.max(1, ...monthlyTrends.map((t: any) => Math.max(t.admissions, t.enquiries)));
-  const maxMonthlyFee = Math.max(
-    1,
-    ...monthlyTrends.map((t: any) => Math.max(t.amigoCollected || 0, t.collegeCollected || 0)),
-  );
 
   const statusList = reports?.enquiries?.byStatus || [];
   const totalStatusCount = statusList.reduce((acc: number, item: any) => acc + (item._count?.id || 0), 0);
@@ -263,9 +242,11 @@ export default function ReportsAndAnalyticsPage() {
                   className="w-full py-1.5 px-3 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="ALL">All Academic Years</option>
-                  <option value="2026-2027">2026-2027</option>
-                  <option value="2025-2026">2025-2026</option>
-                  <option value="2024-2025">2024-2025</option>
+                  {academicYears.map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -366,26 +347,9 @@ export default function ReportsAndAnalyticsPage() {
             </p>
           </div>
 
-          {/* Section 1: Top Financial & P&L Cards */}
-          {(canAccessAmigoFees || isPrivileged) && (
+          {/* Section 1: Operating Expenses */}
+          {isPrivileged && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              <Card className="border border-emerald-200/90 bg-emerald-50/20 shadow-2xs">
-                <CardHeader className="pb-1">
-                  <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider flex items-center justify-between">
-                    <span>AMIGO Revenue (Collected)</span>
-                    <Wallet className="h-4 w-4 text-emerald-600" />
-                  </span>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl sm:text-3xl font-black text-emerald-950 font-mono">
-                    ₹{totalAmigoCollected.toLocaleString('en-IN')}
-                  </div>
-                  <p className="text-[11px] text-emerald-700 mt-1">
-                    Pending Collection: ₹{(reports.amigoFeeSummary?.totalPending || 0).toLocaleString('en-IN')}
-                  </p>
-                </CardContent>
-              </Card>
-
               <Card className="border border-rose-200/90 bg-rose-50/20 shadow-2xs">
                 <CardHeader className="pb-1">
                   <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
@@ -399,27 +363,6 @@ export default function ReportsAndAnalyticsPage() {
                   </div>
                   <p className="text-[11px] text-rose-700 mt-1">
                     {reports.expenses?.length || 0} cost heads recorded in period
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border border-indigo-200/90 bg-indigo-50/20 shadow-2xs">
-                <CardHeader className="pb-1">
-                  <span className="text-[11px] font-bold text-indigo-800 uppercase tracking-wider flex items-center justify-between">
-                    <span>Net Consultancy Margin (P&L)</span>
-                    <TrendingUp className="h-4 w-4 text-indigo-600" />
-                  </span>
-                </CardHeader>
-                <CardContent>
-                  <div
-                    className={`text-2xl sm:text-3xl font-black font-mono ${
-                      netOperatingProfit >= 0 ? 'text-indigo-950' : 'text-rose-700'
-                    }`}
-                  >
-                    ₹{netOperatingProfit.toLocaleString('en-IN')}
-                  </div>
-                  <p className="text-[11px] text-indigo-700 mt-1">
-                    {netOperatingProfit >= 0 ? 'Net Operating Surplus' : 'Net Operating Deficit'}
                   </p>
                 </CardContent>
               </Card>
@@ -547,8 +490,8 @@ export default function ReportsAndAnalyticsPage() {
             </Card>
           </div>
 
-          {/* Section 3: Charts Row 2 - Admissions / Conversion Trends & Fee Collections */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Section 3: Admissions / Conversion Trends */}
+          <div className="grid grid-cols-1 gap-6">
             {/* Chart 3: Admissions & Conversion Trajectory */}
             <Card className="shadow-xs">
               <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
@@ -607,188 +550,6 @@ export default function ReportsAndAnalyticsPage() {
                 )}
               </CardContent>
             </Card>
-
-            {/* Chart 4: Fee Collection Trends (AMIGO vs College) */}
-            <Card className="shadow-xs">
-              <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <DollarSign className="h-4 w-4 text-emerald-600" />
-                  <CardTitle className="text-sm font-bold text-slate-900">
-                    Fee Collection Trends (Monthly)
-                  </CardTitle>
-                </div>
-                <div className="flex items-center gap-3 text-[11px] font-semibold">
-                  <span className="flex items-center gap-1 text-emerald-700">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" /> AMIGO
-                  </span>
-                  <span className="flex items-center gap-1 text-indigo-700">
-                    <span className="h-2 w-2 rounded-full bg-indigo-500" /> College
-                  </span>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-4">
-                {monthlyTrends.length === 0 ? (
-                  <div className="py-12 text-center text-xs text-slate-400">
-                    No fee payment collections recorded in this period.
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="h-48 flex items-end justify-between gap-3 pt-6 pb-2 border-b border-slate-200">
-                      {monthlyTrends.map((t: any) => {
-                        const amigoH = Math.max(4, Math.round((t.amigoCollected / maxMonthlyFee) * 100));
-                        const collegeH = Math.max(4, Math.round((t.collegeCollected / maxMonthlyFee) * 100));
-                        return (
-                          <div key={t.month} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group">
-                            <div className="flex items-end gap-1 w-full justify-center h-full">
-                              <div
-                                style={{ height: `${amigoH}%` }}
-                                className="w-1/2 max-w-[14px] bg-emerald-500 hover:bg-emerald-600 rounded-t transition-all"
-                                title={`AMIGO: ₹${t.amigoCollected.toLocaleString('en-IN')}`}
-                              />
-                              <div
-                                style={{ height: `${collegeH}%` }}
-                                className="w-1/2 max-w-[14px] bg-indigo-500 hover:bg-indigo-600 rounded-t transition-all"
-                                title={`College: ₹${t.collegeCollected.toLocaleString('en-IN')}`}
-                              />
-                            </div>
-                            <span className="text-[10px] font-semibold text-slate-500 truncate max-w-[48px] text-center">
-                              {t.label.split(' ')[0]}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span>Baseline: ₹0</span>
-                      <span>Peak Collections: ₹{maxMonthlyFee.toLocaleString('en-IN')}</span>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Section 4: Chart 5 - Pending Fees Breakdown */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* AMIGO Fee Balances */}
-            {canAccessAmigoFees && reports.amigoFeeSummary && (
-              <Card className="border border-slate-200/90 shadow-2xs">
-                <CardHeader className="pb-2 flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Wallet className="h-4 w-4 text-emerald-600" />
-                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                      AMIGO Consultancy Fees Breakdown
-                    </CardTitle>
-                  </div>
-                  <Badge variant="success" size="sm">Internal Revenue</Badge>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-                    <div>
-                      <div className="text-[10px] uppercase font-semibold text-slate-500">Invoiced</div>
-                      <div className="text-sm font-bold font-mono text-slate-900 mt-0.5">
-                        ₹{Number(reports.amigoFeeSummary.totalExpected || 0).toLocaleString('en-IN')}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] uppercase font-semibold text-emerald-700">Collected</div>
-                      <div className="text-sm font-bold font-mono text-emerald-700 mt-0.5">
-                        ₹{Number(reports.amigoFeeSummary.totalCollected || 0).toLocaleString('en-IN')}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] uppercase font-semibold text-rose-700">Outstanding</div>
-                      <div className="text-sm font-bold font-mono text-rose-700 mt-0.5">
-                        ₹{Number(reports.amigoFeeSummary.totalPending || 0).toLocaleString('en-IN')}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Relative Recovery Bar */}
-                  {reports.amigoFeeSummary.totalExpected > 0 && (
-                    <div>
-                      <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                        <span>Recovery Rate</span>
-                        <span className="font-bold text-emerald-700">
-                          {Math.round((reports.amigoFeeSummary.totalCollected / reports.amigoFeeSummary.totalExpected) * 100)}%
-                        </span>
-                      </div>
-                      <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              (reports.amigoFeeSummary.totalCollected / reports.amigoFeeSummary.totalExpected) * 100,
-                            )}%`,
-                          }}
-                          className="h-full bg-emerald-500 rounded-full"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-
-            {/* College Institutional Fee Balances */}
-            {canAccessCollegeFees && reports.collegeFeeSummary && (
-              <Card className="border border-slate-200/90 shadow-2xs">
-                <CardHeader className="pb-2 flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Building className="h-4 w-4 text-indigo-600" />
-                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                      College Institutional Fees Breakdown
-                    </CardTitle>
-                  </div>
-                  <Badge variant="info" size="sm">Pass-through Institutional</Badge>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
-                    <div>
-                      <div className="text-[10px] uppercase font-semibold text-slate-500">Invoiced</div>
-                      <div className="text-sm font-bold font-mono text-slate-900 mt-0.5">
-                        ₹{Number(reports.collegeFeeSummary.totalExpected || 0).toLocaleString('en-IN')}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] uppercase font-semibold text-indigo-700">Remitted</div>
-                      <div className="text-sm font-bold font-mono text-indigo-700 mt-0.5">
-                        ₹{Number(reports.collegeFeeSummary.totalCollected || 0).toLocaleString('en-IN')}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] uppercase font-semibold text-amber-700">Pending Remit</div>
-                      <div className="text-sm font-bold font-mono text-amber-700 mt-0.5">
-                        ₹{Number(reports.collegeFeeSummary.totalPending || 0).toLocaleString('en-IN')}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Relative Remittance Bar */}
-                  {reports.collegeFeeSummary.totalExpected > 0 && (
-                    <div>
-                      <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                        <span>Remittance Rate</span>
-                        <span className="font-bold text-indigo-700">
-                          {Math.round((reports.collegeFeeSummary.totalCollected / reports.collegeFeeSummary.totalExpected) * 100)}%
-                        </span>
-                      </div>
-                      <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              (reports.collegeFeeSummary.totalCollected / reports.collegeFeeSummary.totalExpected) * 100,
-                            )}%`,
-                          }}
-                          className="h-full bg-indigo-500 rounded-full"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
           </div>
 
           {/* Student Fee & Discount Financial Audit Summary */}

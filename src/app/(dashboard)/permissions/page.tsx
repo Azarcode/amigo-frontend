@@ -57,8 +57,6 @@ export default function PermissionsManagementPage() {
   const [selectedRole, setSelectedRole] = useState<Role>('STAFF');
   const [educationSector, setEducationSector] = useState(true);
   const [jobsSector, setJobsSector] = useState(false);
-  const [canAccessAmigo, setCanAccessAmigo] = useState(false);
-  const [canAccessCollege, setCanAccessCollege] = useState(false);
   const [canAccessGroupChat, setCanAccessGroupChat] = useState(false);
   const [selectedBranches, setSelectedBranches] = useState<string[]>([HEAD_OFFICE_BRANCH]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -75,8 +73,6 @@ export default function PermissionsManagementPage() {
   const [newRole, setNewRole] = useState<Role>('ADMIN');
   const [newEducationSector, setNewEducationSector] = useState(true);
   const [newJobsSector, setNewJobsSector] = useState(false);
-  const [newCanAccessAmigo, setNewCanAccessAmigo] = useState(false);
-  const [newCanAccessCollege, setNewCanAccessCollege] = useState(false);
   const [newCanAccessGroupChat, setNewCanAccessGroupChat] = useState(false);
   const [newSelectedBranches, setNewSelectedBranches] = useState<string[]>([HEAD_OFFICE_BRANCH]);
 
@@ -114,8 +110,6 @@ export default function PermissionsManagementPage() {
     const sectors = user.allowedSectors || ['EDUCATION'];
     setEducationSector(sectors.includes('EDUCATION'));
     setJobsSector(sectors.includes('JOBS'));
-    setCanAccessAmigo(Boolean(user.canAccessAmigoFees));
-    setCanAccessCollege(Boolean(user.canAccessCollegeFees));
     setCanAccessGroupChat(Boolean(user.canAccessGroupChat));
     const normalized = normalizeBranchList(user.allowedBranches);
     setSelectedBranches(
@@ -151,8 +145,6 @@ export default function PermissionsManagementPage() {
       await educationApi.updateUserPermissions(editingUser.id, {
         role: selectedRole,
         allowedSectors,
-        canAccessAmigoFees: canAccessAmigo,
-        canAccessCollegeFees: canAccessCollege,
         canAccessGroupChat,
         allowedBranches: selectedBranches,
       });
@@ -178,8 +170,6 @@ export default function PermissionsManagementPage() {
     setNewRole('ADMIN');
     setNewEducationSector(true);
     setNewJobsSector(false);
-    setNewCanAccessAmigo(false);
-    setNewCanAccessCollege(false);
     setNewCanAccessGroupChat(false);
     setNewSelectedBranches([HEAD_OFFICE_BRANCH]);
     setIsCreateModalOpen(true);
@@ -227,8 +217,6 @@ export default function PermissionsManagementPage() {
         role: newRole,
         status: 'ACTIVE',
         allowedSectors,
-        canAccessAmigoFees: newCanAccessAmigo,
-        canAccessCollegeFees: newCanAccessCollege,
         canAccessGroupChat: newCanAccessGroupChat,
         allowedBranches: newSelectedBranches,
       });
@@ -251,7 +239,7 @@ export default function PermissionsManagementPage() {
             Super Admin Permission & Sector Access Panel
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Centralized role governance: configure dual-sector access (Education/Jobs), AMIGO vs College fee rights, and branch assignments.
+            Centralized role governance: configure dual-sector access (Education/Jobs), group chat access, and branch assignments.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -324,8 +312,6 @@ export default function PermissionsManagementPage() {
                 <th className="py-2.5 px-3">User</th>
                 <th className="py-2.5 px-3">Role</th>
                 <th className="py-2.5 px-3">Permitted Sectors</th>
-                <th className="py-2.5 px-3">AMIGO Fees</th>
-                <th className="py-2.5 px-3">College Fees</th>
                 <th className="py-2.5 px-3">Group Chat</th>
                 <th className="py-2.5 px-3">Branches</th>
                 <th className="py-2.5 px-3 text-right">Configure</th>
@@ -334,13 +320,13 @@ export default function PermissionsManagementPage() {
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center">
+                  <td colSpan={7} className="py-10 text-center">
                     <LoadingSpinner />
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-400 text-xs">
+                  <td colSpan={7} className="py-10 text-center text-slate-400 text-xs">
                     No users matching criteria.
                   </td>
                 </tr>
@@ -375,32 +361,6 @@ export default function PermissionsManagementPage() {
                             </span>
                           )}
                         </div>
-                      </td>
-                      <td className="py-2.5 px-3">
-                        {u.role === 'SUPER_ADMIN' || u.canAccessAmigoFees ? (
-                          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded flex items-center gap-1 w-fit">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                            Granted
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-medium text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded flex items-center gap-1 w-fit">
-                            <XCircle className="h-3 w-3 text-slate-400" />
-                            Denied
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        {u.role === 'SUPER_ADMIN' || u.canAccessCollegeFees ? (
-                          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded flex items-center gap-1 w-fit">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                            Granted
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-medium text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded flex items-center gap-1 w-fit">
-                            <XCircle className="h-3 w-3 text-slate-400" />
-                            Denied
-                          </span>
-                        )}
                       </td>
                       <td className="py-2.5 px-3">
                         {u.role === 'SUPER_ADMIN' || u.canAccessGroupChat ? (
@@ -545,52 +505,12 @@ export default function PermissionsManagementPage() {
               </div>
             </div>
 
-            {/* 3. Fee Module Privileges */}
+            {/* 3. Communication Privileges */}
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Financial Access Control (Strict Separation)
+                Communication Access
               </label>
               <div className="space-y-2">
-                <label className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
-                  <div className="flex items-center gap-2">
-                    <Wallet className="h-4 w-4 text-emerald-600" />
-                    <div>
-                      <div className="text-xs font-semibold text-slate-900">
-                        AMIGO Fees Access (Consultancy & Service Charges)
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        Can record receipts, view consultancy collections, and issue statements
-                      </div>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={canAccessAmigo}
-                    onChange={(e) => setCanAccessAmigo(e.target.checked)}
-                    className="h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
-                  <div className="flex items-center gap-2">
-                    <Building className="h-4 w-4 text-indigo-600" />
-                    <div>
-                      <div className="text-xs font-semibold text-slate-900">
-                        College Institutional Fees Access
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        Can log college remittances, view institutional balances, and print college receipts
-                      </div>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={canAccessCollege}
-                    onChange={(e) => setCanAccessCollege(e.target.checked)}
-                    className="h-4 w-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                  />
-                </label>
-
                 <label className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
                   <div className="flex items-center gap-2">
                     <MessageSquare className="h-4 w-4 text-rose-600" />
@@ -843,52 +763,12 @@ export default function PermissionsManagementPage() {
             </div>
           </div>
 
-          {/* 4. Financial Access Control */}
+          {/* 4. Communication Access */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              4. Financial Access Control
+              4. Communication Access
             </label>
             <div className="space-y-2">
-              <label className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
-                <div className="flex items-center gap-2">
-                  <Wallet className="h-4 w-4 text-emerald-600" />
-                  <div>
-                    <div className="text-xs font-semibold text-slate-900">
-                      AMIGO Fees Access (Consultancy & Service Charges)
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      Can record receipts, view consultancy collections, and issue statements
-                    </div>
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={newCanAccessAmigo}
-                  onChange={(e) => setNewCanAccessAmigo(e.target.checked)}
-                  className="h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
-                <div className="flex items-center gap-2">
-                  <Building className="h-4 w-4 text-indigo-600" />
-                  <div>
-                    <div className="text-xs font-semibold text-slate-900">
-                      College Institutional Fees Access
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      Can log college remittances, view institutional balances, and print college receipts
-                    </div>
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={newCanAccessCollege}
-                  onChange={(e) => setNewCanAccessCollege(e.target.checked)}
-                  className="h-4 w-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                />
-              </label>
-
               <label className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
                 <div className="flex items-center gap-2">
                   <MessageSquare className="h-4 w-4 text-rose-600" />

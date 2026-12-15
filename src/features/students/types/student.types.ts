@@ -136,6 +136,7 @@ export interface Student {
   admissionDate: string;
   admissionStatus: AdmissionStatus;
   branch?: string | null;
+  academicYear?: string | null;
   assignedAgentId?: string | null;
   assignedAgent?: UserSummaryRef | null;
   referredByAgentId?: string | null;
@@ -221,6 +222,7 @@ export interface UpdateStudentDto {
   studyMode?: StudyMode;
   admissionDate?: string;
   branch?: string;
+  academicYear?: string;
   fatherName?: string;
   motherName?: string;
   parentPhone?: string;
@@ -240,6 +242,18 @@ export interface RecordPaymentDto {
   paymentDate?: string;
   receiptUrl?: string;
   remarks?: string;
+}
+
+export interface UpdatePaymentDto {
+  amount?: number;
+  paymentMethod?: PaymentMethod;
+  paymentFrom?: PaymentParty;
+  paymentTo?: PaymentParty;
+  paymentReference?: string;
+  paymentDate?: string;
+  receiptUrl?: string;
+  remarks?: string;
+  paymentStatus?: PaymentStatus;
 }
 
 export interface UpdateStatusDto {
@@ -288,6 +302,7 @@ export interface QueryStudentsParams {
   courseSelected?: string;
   studyMode?: StudyMode;
   branch?: string;
+  academicYear?: string;
   page?: number;
   limit?: number;
   sortBy?: 'createdAt' | 'admissionDate' | 'name' | 'studentId' | 'totalFee';

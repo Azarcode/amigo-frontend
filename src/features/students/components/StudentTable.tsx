@@ -18,7 +18,6 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { formatDate } from '@/lib/utils';
 import { QueryStudentsParams, Student } from '../types/student.types';
 import { AdmissionStatusBadge } from './AdmissionStatusBadge';
-import { PaymentStatusBadge } from './PaymentStatusBadge';
 
 export interface StudentTableProps {
   students: Student[];
@@ -64,41 +63,35 @@ export function StudentTable({
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
-          <TableRow className="bg-slate-50/80 border-b border-slate-200">
-            <TableHead className="w-14 text-center text-xs font-bold text-slate-500 uppercase">
-              # S.No
+          <TableRow className="bg-slate-50/90 border-b border-slate-200">
+            <TableHead className="w-12 text-center text-[11px] font-bold tracking-wider text-slate-500 uppercase whitespace-nowrap">
+              #
             </TableHead>
             <TableHead
-              className="cursor-pointer hover:text-slate-900 select-none text-xs font-bold text-slate-600 uppercase"
+              className="min-w-[220px] cursor-pointer hover:text-slate-900 select-none text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap"
               onClick={() => onSortChange?.('name')}
             >
-              Student Name & ID {renderSortIndicator('name')}
+              Student Name &amp; ID {renderSortIndicator('name')}
             </TableHead>
-            <TableHead className="text-xs font-bold text-slate-600 uppercase">
+            <TableHead className="min-w-[150px] text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap">
               Contact
             </TableHead>
-            <TableHead className="text-xs font-bold text-slate-600 uppercase">
-              Course & College
+            <TableHead className="min-w-[170px] text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap">
+              Course &amp; College
             </TableHead>
-            <TableHead className="text-xs font-bold text-slate-600 uppercase">
+            <TableHead className="min-w-[140px] text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap">
               Assigned Staff
             </TableHead>
-            <TableHead className="text-xs font-bold text-slate-600 uppercase">
+            <TableHead className="text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap">
               Admission Stage
             </TableHead>
             <TableHead
-              className="cursor-pointer hover:text-slate-900 select-none text-xs font-bold text-slate-600 uppercase"
-              onClick={() => onSortChange?.('totalFee')}
-            >
-              Fee / Balance {renderSortIndicator('totalFee')}
-            </TableHead>
-            <TableHead
-              className="cursor-pointer hover:text-slate-900 select-none text-xs font-bold text-slate-600 uppercase"
+              className="cursor-pointer hover:text-slate-900 select-none text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap"
               onClick={() => onSortChange?.('createdAt')}
             >
               Converted {renderSortIndicator('createdAt')}
             </TableHead>
-            <TableHead className="text-right no-print text-xs font-bold text-slate-600 uppercase">
+            <TableHead className="text-right no-print text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap">
               Actions
             </TableHead>
           </TableRow>
@@ -108,68 +101,70 @@ export function StudentTable({
             const serial = (currentPage - 1) * pageSize + index + 1;
 
             return (
-              <TableRow key={student.id} className="hover:bg-slate-50/70 transition-colors">
+              <TableRow key={student.id} className="hover:bg-slate-50/80 transition-colors">
                 {/* Dynamic Serial Number */}
-                <TableCell className="font-bold text-xs text-slate-400 text-center">
+                <TableCell className="py-3.5 font-semibold text-xs text-slate-400 text-center">
                   {serial}
                 </TableCell>
 
                 {/* Candidate Name & ID */}
-                <TableCell>
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-2">
+                <TableCell className="py-3.5">
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <Link
                         href={`/students/${student.id}`}
-                        className="font-bold text-sm text-slate-900 hover:text-rose-600 transition-colors"
+                        className="font-semibold text-sm text-slate-900 hover:text-rose-600 transition-colors whitespace-nowrap"
                       >
                         {student.name}
                       </Link>
-                      <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-100 text-slate-600 border border-slate-200/80 whitespace-nowrap shrink-0">
                         {student.studentId}
                       </span>
                     </div>
                     {student.email ? (
-                      <span className="text-xs text-slate-500 truncate max-w-[200px] mt-0.5 flex items-center gap-1">
+                      <span className="text-xs text-slate-500 truncate max-w-[220px] flex items-center gap-1">
                         <Mail className="h-3 w-3 text-slate-400 shrink-0" />
                         {student.email}
                       </span>
                     ) : (
-                      <span className="text-xs text-slate-400 italic mt-0.5">No email registered</span>
+                      <span className="text-[11px] text-slate-400 italic">No email registered</span>
                     )}
                   </div>
                 </TableCell>
 
                 {/* Contact */}
-                <TableCell>
-                  <div className="flex items-center gap-1.5 text-xs text-slate-900 font-semibold">
-                    <Phone className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                    <span>{student.phone}</span>
+                <TableCell className="py-3.5">
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-900 font-semibold whitespace-nowrap">
+                      <Phone className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                      <span>{student.phone}</span>
+                    </div>
+                    {student.studentPlace && (
+                      <span className="text-[11px] text-slate-500 truncate max-w-[160px]">
+                        {student.studentPlace}
+                      </span>
+                    )}
                   </div>
-                  {student.studentPlace && (
-                    <span className="text-xs text-slate-500 block truncate max-w-[140px] mt-0.5">
-                      {student.studentPlace}
-                    </span>
-                  )}
                 </TableCell>
 
                 {/* Course & College */}
-                <TableCell>
-                  <div className="flex flex-col max-w-[180px] text-xs">
-                    <span className="font-bold text-slate-800 truncate" title={student.courseSelected || 'Not selected'}>
+                <TableCell className="py-3.5">
+                  <div className="flex flex-col gap-0.5 max-w-[200px] text-xs">
+                    <span className="font-semibold text-slate-800 truncate" title={student.courseSelected || 'Not selected'}>
                       {student.courseSelected || '—'}
                     </span>
-                    <span className="text-slate-500 truncate mt-0.5 text-[11px]" title={student.collegePreferred || 'Not specified'}>
+                    <span className="text-slate-500 truncate text-[11px]" title={student.collegePreferred || 'Not specified'}>
                       {student.collegePreferred || '—'}
                     </span>
                   </div>
                 </TableCell>
 
                 {/* Assigned Staff & Agent */}
-                <TableCell>
+                <TableCell className="py-3.5">
                   <div className="flex flex-col gap-1 max-w-[160px] text-xs">
                     {student.assignedAgent ? (
-                      <div className="flex items-center gap-1 text-slate-800 font-medium">
-                        <User className="h-3 w-3 text-slate-400 shrink-0" />
+                      <div className="flex items-center gap-1.5 text-slate-800 font-medium">
+                        <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                         <span className="truncate" title={student.assignedAgent.name}>
                           {student.assignedAgent.name}
                         </span>
@@ -184,7 +179,7 @@ export function StudentTable({
                         {student.assignedAdmins.slice(0, 2).map((a) => (
                           <span
                             key={a.id}
-                            className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[10px] font-semibold truncate max-w-[80px]"
+                            className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-semibold truncate max-w-[80px]"
                             title={a.name}
                           >
                             {a.name}
@@ -196,41 +191,26 @@ export function StudentTable({
                 </TableCell>
 
                 {/* Admission Stage */}
-                <TableCell>
+                <TableCell className="py-3.5 whitespace-nowrap">
                   <AdmissionStatusBadge status={student.admissionStatus} size="sm" />
                 </TableCell>
 
-                {/* Fee & Payment Status */}
-                <TableCell>
-                  <div className="flex flex-col gap-1 text-xs">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-slate-900 font-mono">
-                        ₹{Number(student.totalFee || 0).toLocaleString('en-IN')}
-                      </span>
-                      <PaymentStatusBadge status={student.feeStatus} />
-                    </div>
-                    <span className="text-[11px] text-slate-500 font-mono">
-                      Paid: ₹{Number(student.feePaid || 0).toLocaleString('en-IN')} | Bal: ₹{Number(student.feeBalance || 0).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </TableCell>
-
                 {/* Converted Date */}
-                <TableCell className="text-slate-500 text-xs whitespace-nowrap">
+                <TableCell className="py-3.5 text-slate-500 text-xs whitespace-nowrap">
                   {formatDate(student.convertedAt || student.createdAt)}
                 </TableCell>
 
                 {/* Actions */}
-                <TableCell className="text-right no-print">
-                  <div className="flex items-center justify-end gap-1.5">
+                <TableCell className="py-3.5 text-right no-print whitespace-nowrap">
+                  <div className="inline-flex items-center justify-end gap-1.5">
                     <Link href={`/students/${student.id}`}>
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 px-2.5 text-xs border-slate-200 text-slate-700 hover:text-rose-600 hover:border-rose-300 font-semibold"
+                        className="h-8 px-3 text-xs border-slate-200 text-slate-700 hover:text-rose-600 hover:border-rose-300 font-semibold whitespace-nowrap cursor-pointer"
                         title="View 360° Profile"
                       >
-                        <ExternalLink className="h-3.5 w-3.5 mr-1" />
+                        <ExternalLink className="h-3.5 w-3.5 mr-1.5 shrink-0" />
                         View 360°
                       </Button>
                     </Link>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -16,6 +16,10 @@ import { useColleges, useFeeStructures } from '@/features/education/hooks/useEdu
 import { getErrorMessage } from '@/lib/api/errors';
 import { useUpdateStudent } from '../hooks/useStudents';
 import { Gender, Student, StudyMode } from '../types/student.types';
+import {
+  calculateStructureTotalFee,
+  findMatchingFeeStructure,
+} from '../utils/feeStructure';
 
 const editStudentSchema = z.object({
   name: z.string().trim().min(1, 'Full name is required'),
@@ -165,12 +169,37 @@ export function EditStudentModal({
         : watchedCollege.trim() &&
           fs.college?.name?.toLowerCase() === watchedCollege.trim().toLowerCase(),
   );
-  const matchedFeeStructure =
-    collegeStructures.find(
-      (fs: any) =>
-        watchedCourse.trim() &&
-        fs.course?.name?.toLowerCase() === watchedCourse.trim().toLowerCase(),
-    ) || collegeStructures[0];
+  const matchedFeeStructure = findMatchingFeeStructure(
+    allFeeStructures,
+    selectedCollegeRecord?.name || watchedCollege,
+    watchedCourse,
+    student.academicYear,
+  );
+  const matchedFeeTotal = calculateStructureTotalFee(matchedFeeStructure);
+
+  const lastSyncedPairRef = useRef<string>('');
+  useEffect(() => {
+    if (!isOpen) {
+      lastSyncedPairRef.current = '';
+      return;
+    }
+    const pairKey = `${(student.collegePreferred || '').trim().toLowerCase()}::${(student.courseSelected || '').trim().toLowerCase()}`;
+    if (!lastSyncedPairRef.current) {
+      lastSyncedPairRef.current = pairKey;
+    }
+  }, [isOpen, student.collegePreferred, student.courseSelected]);
+
+  useEffect(() => {
+    if (!isOpen || !matchedFeeStructure) return;
+    const currentKey = `${watchedCollege.trim().toLowerCase()}::${watchedCourse.trim().toLowerCase()}`;
+    if (
+      currentKey !== lastSyncedPairRef.current ||
+      (watchedOriginalFee === 0 && matchedFeeTotal > 0)
+    ) {
+      lastSyncedPairRef.current = currentKey;
+      setValue('originalFee', matchedFeeTotal, { shouldDirty: true });
+    }
+  }, [isOpen, watchedCollege, watchedCourse, matchedFeeStructure, matchedFeeTotal, watchedOriginalFee, setValue]);
 
   const onSubmit = async (data: EditStudentFormData) => {
     const origFee = Number(data.originalFee ?? 0);
@@ -327,15 +356,17 @@ export function EditStudentModal({
               />
               {collegeStructures.length > 0 && (
                 <div className="flex flex-wrap gap-1 mt-1.5">
-                  {collegeStructures.map((fs: any) => (
+                  {collegeStructures.map((fs: any) => {
+                    const fsTotal = calculateStructureTotalFee(fs);
+                    return (
                     <button
                       key={fs.id}
                       type="button"
                       onClick={() => {
                         setValue('courseSelected', fs.course?.name || '', { shouldDirty: true });
-                        setValue('originalFee', Number(fs.totalFee || 0), { shouldDirty: true });
+                        setValue('originalFee', fsTotal, { shouldDirty: true });
                         toast.success(
-                          `Loaded ${fs.course?.name} fee (₹${Number(fs.totalFee).toLocaleString('en-IN')})`,
+                          `Loaded ${fs.course?.name} fee (₹${fsTotal.toLocaleString('en-IN')})`,
                         );
                       }}
                       className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold cursor-pointer transition-colors ${
@@ -344,9 +375,10 @@ export function EditStudentModal({
                           : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
                       }`}
                     >
-                      {fs.course?.name} (₹{Number(fs.totalFee || 0).toLocaleString('en-IN')})
+                      {fs.course?.name} (₹{fsTotal.toLocaleString('en-IN')})
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -365,22 +397,18 @@ export function EditStudentModal({
                     const colStructs = (allFeeStructures || []).filter(
                       (fs: any) => fs.collegeId === col.id,
                     );
-                    const match =
-                      colStructs.find(
-                        (fs: any) =>
-                          watchedCourse.trim() &&
-                          fs.course?.name?.toLowerCase() === watchedCourse.trim().toLowerCase(),
-                      ) || colStructs[0];
+                    const match = findMatchingFeeStructure(
+                      colStructs,
+                      col.name,
+                      watchedCourse,
+                      student.academicYear,
+                    );
                     if (match) {
-                      if (!watchedCourse.trim() && match.course?.name) {
-                        setValue('courseSelected', match.course.name, { shouldDirty: true });
-                      }
-                      if (watchedOriginalFee === 0 || watchedCollege !== chosen) {
-                        setValue('originalFee', Number(match.totalFee || 0), { shouldDirty: true });
-                        toast.success(
-                          `Auto-fetched ${col.name} fee structure: ₹${Number(match.totalFee).toLocaleString('en-IN')}`,
-                        );
-                      }
+                      const totalMatchFee = calculateStructureTotalFee(match);
+                      setValue('originalFee', totalMatchFee, { shouldDirty: true });
+                      toast.success(
+                        `Auto-fetched ${col.name} fee structure: ₹${totalMatchFee.toLocaleString('en-IN')}`,
+                      );
                     }
                   }
                 }}
@@ -494,28 +522,29 @@ export function EditStudentModal({
                   <button
                     type="button"
                     onClick={() => {
-                      setValue('originalFee', Number(matchedFeeStructure.totalFee || 0), {
+                      setValue('originalFee', matchedFeeTotal, {
                         shouldDirty: true,
                       });
                       toast.success(
-                        `Applied configured college fee (₹${Number(matchedFeeStructure.totalFee).toLocaleString('en-IN')})`,
+                        `Applied configured college fee (₹${matchedFeeTotal.toLocaleString('en-IN')})`,
                       );
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer"
                   >
                     <Building2 className="h-3 w-3" />
-                    Apply ₹{Number(matchedFeeStructure.totalFee || 0).toLocaleString('en-IN')} Fee
+                    Apply ₹{matchedFeeTotal.toLocaleString('en-IN')} Fee
                   </button>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] text-slate-700">
-                  <div>Tuition: <strong>₹{Number(matchedFeeStructure.tuitionFee || 0).toLocaleString('en-IN')}</strong></div>
-                  <div>Admission: <strong>₹{Number(matchedFeeStructure.admissionFee || 0).toLocaleString('en-IN')}</strong></div>
-                  <div>University: <strong>₹{Number(matchedFeeStructure.universityFee || 0).toLocaleString('en-IN')}</strong></div>
-                  <div>Eligibility: <strong>₹{Number(matchedFeeStructure.eligibilityFee || 0).toLocaleString('en-IN')}</strong></div>
-                  <div>Registration: <strong>₹{Number(matchedFeeStructure.registrationFee || 0).toLocaleString('en-IN')}</strong></div>
-                  <div>Exam: <strong>₹{Number(matchedFeeStructure.examFee || 0).toLocaleString('en-IN')}</strong></div>
-                  <div>Other: <strong>₹{Number(matchedFeeStructure.otherFee || 0).toLocaleString('en-IN')}</strong></div>
-                  <div className="text-indigo-900">Total: <strong>₹{Number(matchedFeeStructure.totalFee || 0).toLocaleString('en-IN')}</strong></div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] text-slate-700">
+                  {(matchedFeeStructure.yearlyFees || []).map((amount: number, idx: number) => (
+                    <div key={idx}>
+                      {idx === 0 ? '1st' : idx === 1 ? '2nd' : idx === 2 ? '3rd' : `${idx + 1}th`} Year:{' '}
+                      <strong>₹{Number(amount || 0).toLocaleString('en-IN')}</strong>
+                    </div>
+                  ))}
+                  <div className="text-indigo-900">
+                    Total: <strong>₹{matchedFeeTotal.toLocaleString('en-IN')}</strong>
+                  </div>
                 </div>
               </div>
             )}

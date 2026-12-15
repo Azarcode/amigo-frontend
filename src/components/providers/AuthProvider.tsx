@@ -15,8 +15,6 @@ interface AuthContextType {
   isAdmin: boolean;
   isManager: boolean;
   isPrivileged: boolean; // SUPER_ADMIN, ADMIN or MANAGER
-  canAccessAmigoFees: boolean;
-  canAccessCollegeFees: boolean;
   canAccessGroupChat: boolean;
   activeSector: SectorType;
   canSwitchSector: boolean;
@@ -120,8 +118,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = role === 'ADMIN' || isSuperAdmin;
   const isManager = role === 'MANAGER';
   const isPrivileged = isSuperAdmin || isAdmin || isManager;
-  const canAccessAmigoFees = isSuperAdmin || isAdmin || !!user?.canAccessAmigoFees;
-  const canAccessCollegeFees = isSuperAdmin || isAdmin || !!user?.canAccessCollegeFees;
   const canAccessGroupChat = isSuperAdmin || !!user?.canAccessGroupChat;
 
   const allowedSectors = user?.allowedSectors || ['EDUCATION'];
@@ -141,8 +137,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAdmin,
         isManager,
         isPrivileged,
-        canAccessAmigoFees,
-        canAccessCollegeFees,
         canAccessGroupChat,
         activeSector,
         canSwitchSector,

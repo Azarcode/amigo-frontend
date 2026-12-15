@@ -42,8 +42,6 @@ export function Sidebar() {
     activeSector,
     canSwitchSector,
     setActiveSector,
-    canAccessAmigoFees,
-    canAccessCollegeFees,
     canAccessGroupChat,
     logout,
   } = useAuth();
@@ -161,83 +159,60 @@ export function Sidebar() {
               <span className="truncate">Students (360°)</span>
             </Link>
 
-            {/* 5. Fee Management (Expandable Submenu) */}
-            {(canAccessAmigoFees || canAccessCollegeFees || isPrivileged) && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setFeesOpen(!feesOpen)}
-                  className={cn(
-                    'flex items-center justify-between w-full px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                    isFeesActive
-                      ? 'bg-rose-500/10 text-rose-200 font-semibold'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <CreditCard
-                      className={cn('h-4 w-4 shrink-0', isFeesActive ? 'text-rose-400' : 'text-slate-400')}
-                    />
-                    <span className="truncate">Fee Management</span>
-                  </div>
-                  {feesOpen ? (
-                    <ChevronDown className="h-4 w-4 text-slate-400" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4 text-slate-400" />
-                  )}
-                </button>
-
-                {feesOpen && (
-                  <div className="pl-6 pt-1 space-y-1">
-                    {/* AMIGO Fees (Only if permitted) */}
-                    {canAccessAmigoFees && (
-                      <Link
-                        href="/fees/amigo"
-                        className={cn(
-                          'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
-                          pathname === '/fees/amigo'
-                            ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
-                            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
-                        )}
-                      >
-                        <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                        <span className="truncate">AMIGO Fees</span>
-                      </Link>
-                    )}
-
-                    {/* College Fees (Only if permitted) */}
-                    {canAccessCollegeFees && (
-                      <Link
-                        href="/fees/college"
-                        className={cn(
-                          'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
-                          pathname === '/fees/college'
-                            ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
-                            : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
-                        )}
-                      >
-                        <Building2 className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-                        <span className="truncate">College Fees</span>
-                      </Link>
-                    )}
-
-                    {/* Fee Structures */}
-                    <Link
-                      href="/fees/structures"
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
-                        pathname === '/fees/structures'
-                          ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
-                      )}
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                      <span className="truncate">Fee Structures</span>
-                    </Link>
-                  </div>
+            {/* 5. Fee Management (College Fee Structure) */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setFeesOpen(!feesOpen)}
+                className={cn(
+                  'flex items-center justify-between w-full px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  isFeesActive
+                    ? 'bg-rose-500/10 text-rose-200 font-semibold'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
                 )}
-              </div>
-            )}
+              >
+                <div className="flex items-center gap-3">
+                  <CreditCard
+                    className={cn('h-4 w-4 shrink-0', isFeesActive ? 'text-rose-400' : 'text-slate-400')}
+                  />
+                  <span className="truncate">Fee Management</span>
+                </div>
+                {feesOpen ? (
+                  <ChevronDown className="h-4 w-4 text-slate-400" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                )}
+              </button>
+
+              {feesOpen && (
+                <div className="pl-6 pt-1 space-y-1">
+                  <Link
+                    href="/fees/structures"
+                    className={cn(
+                      'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
+                      pathname.startsWith('/fees/structures')
+                        ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
+                    )}
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                    <span className="truncate">College Fee Structure</span>
+                  </Link>
+                  <Link
+                    href="/fees/tracking"
+                    className={cn(
+                      'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
+                      pathname.startsWith('/fees/tracking')
+                        ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
+                    )}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <span className="truncate">Student Fee Tracking</span>
+                  </Link>
+                </div>
+              )}
+            </div>
 
             {/* 6. Agent Partners */}
             <Link
@@ -269,22 +244,6 @@ export function Sidebar() {
                 className={cn('h-4 w-4 shrink-0', pathname.startsWith('/documents') ? 'text-rose-400' : 'text-slate-400')}
               />
               <span className="truncate">Documents</span>
-            </Link>
-
-            {/* 8. Status Tracking (Replaces Courier Tracking) */}
-            <Link
-              href="/status-tracking"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname.startsWith('/status-tracking')
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <CheckCircle2
-                className={cn('h-4 w-4 shrink-0', pathname.startsWith('/status-tracking') ? 'text-rose-400' : 'text-slate-400')}
-              />
-              <span className="truncate">Status Tracking</span>
             </Link>
 
           </>

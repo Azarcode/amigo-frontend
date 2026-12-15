@@ -12,8 +12,6 @@ export interface SafeUser {
   role: Role;
   status: UserStatus;
   allowedSectors?: SectorType[];
-  canAccessAmigoFees?: boolean;
-  canAccessCollegeFees?: boolean;
   canAccessGroupChat?: boolean;
   allowedBranches?: string[];
   menuPermissions?: Record<string, boolean> | null;

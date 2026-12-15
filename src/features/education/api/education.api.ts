@@ -56,6 +56,10 @@ export const educationApi = {
     const res = await apiClient.get<any[]>('/education/branches');
     return res.data;
   },
+  getAcademicYears: async () => {
+    const res = await apiClient.get<string[]>('/education/academic-years');
+    return res.data;
+  },
   createBranch: async (data: any) => {
     const res = await apiClient.post<any>('/education/branches', data);
     return res.data;
@@ -64,6 +68,38 @@ export const educationApi = {
   // Fee Structures
   getFeeStructures: async (params?: Record<string, any>) => {
     const res = await apiClient.get<any[]>('/education/fee-structures', { params });
+    return res.data;
+  },
+  getFeeLedger: async (params?: Record<string, any>) => {
+    const res = await apiClient.get<{
+      records: any[];
+      transactions: any[];
+      summary: {
+        totalStudents?: number;
+        totalRecords: number;
+        totalTransactions: number;
+        totalFees?: number;
+        totalDiscountsApplied?: number;
+        totalFee: number;
+        totalPaid: number;
+        totalPending?: number;
+        balanceDue: number;
+        filteredPaymentAmount: number;
+      };
+    }>('/education/fee-ledger', { params });
+    return res.data;
+  },
+  getFeeTracking: async (params?: Record<string, any>) => {
+    const res = await apiClient.get<{
+      records: any[];
+      summary: {
+        totalStudents: number;
+        totalFees: number;
+        totalPaid: number;
+        totalPending: number;
+        totalDiscountsApplied: number;
+      };
+    }>('/education/fee-tracking', { params });
     return res.data;
   },
   createFeeStructure: async (data: any) => {
@@ -86,54 +122,6 @@ export const educationApi = {
   },
   updateAdmissionStatus: async (studentId: string, status: string, remarks?: string) => {
     const res = await apiClient.patch<any>(`/education/admissions/${studentId}/status`, { status, remarks });
-    return res.data;
-  },
-
-  // AMIGO Fees
-  getAmigoFees: async (params?: Record<string, any>) => {
-    const res = await apiClient.get<{ data: any[]; totals: any; meta: any }>('/education/fees/amigo', { params });
-    return res.data;
-  },
-  getAmigoFeeByStudentId: async (studentId: string) => {
-    const res = await apiClient.get<any>(`/education/fees/amigo/${studentId}`);
-    return res.data;
-  },
-  setAmigoFeeStructure: async (studentId: string, data: any) => {
-    const res = await apiClient.post<any>(`/education/fees/amigo/${studentId}/structure`, data);
-    return res.data;
-  },
-  recordAmigoFeePayment: async (studentId: string, data: any) => {
-    const res = await apiClient.post<any>(`/education/fees/amigo/${studentId}/payments`, data);
-    return res.data;
-  },
-  deleteAmigoFeePayment: async (paymentId: string, reason: string) => {
-    const res = await apiClient.delete<any>(`/education/fees/amigo/payments/${paymentId}`, {
-      data: { reason },
-    });
-    return res.data;
-  },
-
-  // College Fees
-  getCollegeFees: async (params?: Record<string, any>) => {
-    const res = await apiClient.get<{ data: any[]; totals: any; meta: any }>('/education/fees/college', { params });
-    return res.data;
-  },
-  getCollegeFeeByStudentId: async (studentId: string) => {
-    const res = await apiClient.get<any>(`/education/fees/college/${studentId}`);
-    return res.data;
-  },
-  setCollegeFeeStructure: async (studentId: string, data: any) => {
-    const res = await apiClient.post<any>(`/education/fees/college/${studentId}/structure`, data);
-    return res.data;
-  },
-  recordCollegeFeePayment: async (studentId: string, data: any) => {
-    const res = await apiClient.post<any>(`/education/fees/college/${studentId}/payments`, data);
-    return res.data;
-  },
-  deleteCollegeFeePayment: async (paymentId: string, reason: string) => {
-    const res = await apiClient.delete<any>(`/education/fees/college/payments/${paymentId}`, {
-      data: { reason },
-    });
     return res.data;
   },
 

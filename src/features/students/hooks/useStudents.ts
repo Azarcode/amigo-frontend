@@ -9,6 +9,7 @@ import {
   QueryStudentsParams,
   ReassignAgentDto,
   RecordPaymentDto,
+  UpdatePaymentDto,
   UpdateStatusDto,
   UpdateStudentDto,
 } from '../types/student.types';
@@ -72,6 +73,8 @@ export function useUpdateStudent() {
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
       queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-tracking'] });
     },
   });
 }
@@ -99,6 +102,31 @@ export function useRecordPayment() {
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
       queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-tracking'] });
+    },
+  });
+}
+
+export function useUpdatePayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      studentId,
+      paymentId,
+      dto,
+    }: {
+      studentId: string;
+      paymentId: string;
+      dto: UpdatePaymentDto;
+    }) => studentsApi.updatePayment(studentId, paymentId, dto),
+    onSuccess: (_, { studentId }) => {
+      queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.detail(studentId) });
+      queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-tracking'] });
     },
   });
 }
@@ -113,6 +141,8 @@ export function useDeletePayment() {
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
       queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-tracking'] });
     },
   });
 }

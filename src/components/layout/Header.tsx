@@ -21,12 +21,10 @@ export function Header() {
     if (pathname.startsWith('/leads/')) return 'Enquiry File';
     if (pathname.startsWith('/leads')) return 'Enquiries & Leads';
     if (pathname.startsWith('/admissions')) return 'Admissions & Enrolment';
-    if (pathname.startsWith('/fees/amigo')) return 'AMIGO Fee Management';
-    if (pathname.startsWith('/fees/college')) return 'College Fee Management';
-    if (pathname.startsWith('/fees/structures')) return 'College Fee Structures';
+    if (pathname.startsWith('/fees/tracking')) return 'Student Fee Tracking';
+    if (pathname.startsWith('/fees/structures')) return 'College Fee Structure';
     if (pathname.startsWith('/agents')) return 'Agent Partners & Commissions';
     if (pathname.startsWith('/documents')) return 'Document Management & Configuration';
-    if (pathname.startsWith('/status-tracking')) return 'Document Status Tracking';
     if (pathname.startsWith('/notifications')) return 'Entrance Exams & Notifications';
     if (pathname.startsWith('/chat')) return 'CRM Internal Group Chat';
     if (pathname.startsWith('/visitors')) return 'Office Visitor Registration';

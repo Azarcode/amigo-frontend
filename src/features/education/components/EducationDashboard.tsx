@@ -28,16 +28,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Ca
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { StaffPerformanceSection } from '@/features/leads/components/StaffPerformanceSection';
-import { useEducationDashboard } from '../hooks/useEducation';
+import { useAcademicYears, useEducationDashboard } from '../hooks/useEducation';
 import { formatDate } from '@/lib/utils';
 import { useBranchAccess } from '@/lib/constants/branches';
 
 export function EducationDashboard() {
-  const { user, canAccessAmigoFees, canAccessCollegeFees } = useAuth();
+  const { user } = useAuth();
   const { isSuperAdmin: isBranchSuperAdmin, accessibleBranches, defaultBranch } = useBranchAccess();
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [selectedYear, setSelectedYear] = useState('ALL');
   const [selectedCounsellor, setSelectedCounsellor] = useState('ALL');
+  const { academicYears } = useAcademicYears(selectedYear !== 'ALL' ? [selectedYear] : undefined);
 
   const effectiveBranch =
     isBranchSuperAdmin || accessibleBranches.length > 1
@@ -62,7 +63,6 @@ export function EducationDashboard() {
 
   const overview = data?.overview || {};
   const statusBreakdown = data?.statusBreakdown || {};
-  const fees = data?.fees || {};
   const notifications = data?.notifications || [];
   const reminders = data?.reminders || [];
   const studentsPendingDocs = data?.studentsPendingDocs || [];
@@ -159,9 +159,11 @@ export function EducationDashboard() {
                 className="w-full py-1.5 px-3 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-rose-500"
               >
                 <option value="ALL">All Academic Years</option>
-                <option value="2026-2027">2026-2027</option>
-                <option value="2025-2026">2025-2026</option>
-                <option value="2024-2025">2024-2025</option>
+                {academicYears.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
               </select>
 
               {/* Counsellor Filter */}
@@ -401,131 +403,6 @@ export function EducationDashboard() {
           </div>
         </CardContent>
       </Card>
-
-      {/* STRICTLY SEPARATE FEE SECTIONS */}
-      {(canAccessAmigoFees || canAccessCollegeFees) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Section A: AMIGO Fee Management */}
-          {canAccessAmigoFees ? (
-            <Card className="border-rose-200/90 shadow-sm bg-gradient-to-b from-white to-rose-50/20">
-              <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-rose-100">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
-                    <Wallet className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-sm font-bold text-slate-900">
-                      AMIGO Consultancy Fees
-                    </CardTitle>
-                    <p className="text-[11px] text-slate-500">
-                      Direct agency & admission service revenue
-                    </p>
-                  </div>
-                </div>
-                <Link href="/fees/amigo">
-                  <Button variant="ghost" size="sm" className="h-8 text-xs font-semibold text-rose-600 hover:bg-rose-100/60">
-                    Manage <ArrowRight className="h-3 w-3 ml-1" />
-                  </Button>
-                </Link>
-              </CardHeader>
-              <CardContent className="pt-4">
-                <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs">
-                    <span className="text-[10px] font-semibold text-slate-500 uppercase block">
-                      Total Fee
-                    </span>
-                    <span className="text-base font-extrabold text-slate-900 mt-1 block">
-                      ₹{Number(fees.amigo?.totalFee || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 shadow-2xs">
-                    <span className="text-[10px] font-semibold text-emerald-700 uppercase block">
-                      Collected
-                    </span>
-                    <span className="text-base font-extrabold text-emerald-700 mt-1 block">
-                      ₹{Number(fees.amigo?.paidAmount || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-3 bg-rose-50/60 rounded-xl border border-rose-200 shadow-2xs">
-                    <span className="text-[10px] font-semibold text-rose-700 uppercase block">
-                      Balance Due
-                    </span>
-                    <span className="text-base font-extrabold text-rose-700 mt-1 block">
-                      ₹{Number(fees.amigo?.pendingAmount || 0).toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card className="border-slate-200 bg-slate-50/50 flex flex-col justify-center items-center p-6 text-center">
-              <Wallet className="h-8 w-8 text-slate-300 mb-2" />
-              <span className="text-xs font-bold text-slate-500">AMIGO Fee Section Restricted</span>
-              <span className="text-[11px] text-slate-400 mt-0.5">Contact Super Admin to request permission</span>
-            </Card>
-          )}
-
-          {/* Section B: College Fee Management */}
-          {canAccessCollegeFees ? (
-            <Card className="border-indigo-200/90 shadow-sm bg-gradient-to-b from-white to-indigo-50/20">
-              <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-indigo-100">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
-                    <Building2 className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-sm font-bold text-slate-900">
-                      College Institutional Fees
-                    </CardTitle>
-                    <p className="text-[11px] text-slate-500">
-                      Pass-through fees collected for academic institutions
-                    </p>
-                  </div>
-                </div>
-                <Link href="/fees/college">
-                  <Button variant="ghost" size="sm" className="h-8 text-xs font-semibold text-indigo-600 hover:bg-indigo-100/60">
-                    Manage <ArrowRight className="h-3 w-3 ml-1" />
-                  </Button>
-                </Link>
-              </CardHeader>
-              <CardContent className="pt-4">
-                <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs">
-                    <span className="text-[10px] font-semibold text-slate-500 uppercase block">
-                      Total Fee
-                    </span>
-                    <span className="text-base font-extrabold text-slate-900 mt-1 block">
-                      ₹{Number(fees.college?.totalFee || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-200 shadow-2xs">
-                    <span className="text-[10px] font-semibold text-indigo-700 uppercase block">
-                      Remitted
-                    </span>
-                    <span className="text-base font-extrabold text-indigo-700 mt-1 block">
-                      ₹{Number(fees.college?.paidAmount || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 shadow-2xs">
-                    <span className="text-[10px] font-semibold text-amber-700 uppercase block">
-                      Pending Remit
-                    </span>
-                    <span className="text-base font-extrabold text-amber-700 mt-1 block">
-                      ₹{Number(fees.college?.pendingAmount || 0).toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card className="border-slate-200 bg-slate-50/50 flex flex-col justify-center items-center p-6 text-center">
-              <Building2 className="h-8 w-8 text-slate-300 mb-2" />
-              <span className="text-xs font-bold text-slate-500">College Fee Section Restricted</span>
-              <span className="text-[11px] text-slate-400 mt-0.5">Contact Super Admin to request permission</span>
-            </Card>
-          )}
-        </div>
-      )}
 
       {/* Notifications & Live Action Center */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -788,7 +665,7 @@ export function EducationDashboard() {
         <Link href="/fees/structures">
           <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
             <FileSpreadsheet className="h-6 w-6 text-amber-600 mb-2 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-bold text-slate-800">Fee Structure</span>
+            <span className="text-xs font-bold text-slate-800">College Fee Structure</span>
             <span className="text-[10px] text-slate-400 mt-0.5">College Database</span>
           </div>
         </Link>
