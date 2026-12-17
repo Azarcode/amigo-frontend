@@ -126,7 +126,6 @@ export default function OfficeVisitorsPage() {
         assignedStaffName: assignedStaffName.trim() || undefined,
         branch,
         remarks: remarks.trim() || undefined,
-        status: 'WAITING',
       });
       toast.success('Visitor registered in walk-in lobby');
       setIsRegisterOpen(false);
