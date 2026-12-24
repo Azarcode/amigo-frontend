@@ -37,6 +37,13 @@ import { useDeleteLead, useLead, useReassignLeadAdmins } from '@/features/leads/
 import { EntityRemindersCard } from '@/features/education/components/EntityRemindersCard';
 import { ConvertToStudentModal } from '@/features/students/components/ConvertToStudentModal';
 import { ConvertLeadToCandidateModal } from '@/features/candidates/components/ConvertLeadToCandidateModal';
+import {
+  formatBranchForExcel,
+  formatGenderLabel,
+  formatLeadStatusLabel,
+  formatStudyModeLabel,
+  getQualificationSubfieldMeta,
+} from '@/features/leads/utils/leadExcel';
 import { getErrorMessage } from '@/lib/api/errors';
 import { formatDate, formatDateTime } from '@/lib/utils';
 
@@ -44,7 +51,9 @@ export default function LeadDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { isPrivileged } = useAuth();
+  const { isPrivileged, hasFeature } = useAuth();
+  const canAccessStudents = hasFeature('students');
+  const canAccessCandidates = hasFeature('job_candidates');
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [assignAdminsModalOpen, setAssignAdminsModalOpen] = useState(false);
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
@@ -139,20 +148,34 @@ export default function LeadDetailPage() {
           <table className="w-full text-xs border-collapse">
             <tbody>
               <tr className="border-b border-slate-200">
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Candidate Name</td>
-                <td className="w-1/4 font-bold text-slate-900 p-2 border-r border-slate-200">{lead.studentName}</td>
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Lead / Application ID</td>
+                <td className="w-1/4 font-bold text-slate-900 p-2 border-r border-slate-200">{lead.serialNumber ? `LD-${lead.serialNumber}` : lead.id}</td>
                 <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Lead Status</td>
-                <td className="w-1/4 p-2 font-bold text-slate-900">{lead.leadStatus}</td>
+                <td className="w-1/4 p-2 font-bold text-slate-900">{formatLeadStatusLabel(lead.leadStatus)}</td>
               </tr>
               <tr className="border-b border-slate-200">
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Primary Phone</td>
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Student Name</td>
+                <td className="w-1/4 font-bold text-slate-900 p-2 border-r border-slate-200">{lead.studentName}</td>
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Branch</td>
+                <td className="w-1/4 p-2 font-medium text-slate-900">{formatBranchForExcel(lead.branch) || '—'}</td>
+              </tr>
+              <tr className="border-b border-slate-200">
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Student Phone</td>
                 <td className="p-2 font-medium text-slate-900 border-r border-slate-200">{lead.phoneNumber}</td>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Acquisition Source</td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Parent Phone</td>
+                <td className="p-2 font-medium text-slate-900">{lead.parentPhone || '—'}</td>
+              </tr>
+              <tr className="border-b border-slate-200">
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Age / Gender</td>
+                <td className="p-2 text-slate-800 border-r border-slate-200">
+                  {[lead.age ? `${lead.age} yrs` : null, formatGenderLabel(lead.gender) || null].filter(Boolean).join(' • ') || '—'}
+                </td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Lead Source</td>
                 <td className="p-2 text-slate-800">
                   {lead.source}
                   {lead.referredByAgent?.id ? (
                     <>
-                      {' '}• Referred by:{' '}
+                      {' '}• Referred by{' '}
                       <Link
                         href={`/agents/${lead.referredByAgent.id}`}
                         className="font-semibold text-indigo-600 hover:underline"
@@ -161,7 +184,7 @@ export default function LeadDetailPage() {
                       </Link>
                     </>
                   ) : (
-                    lead.referredByAgentName && ` • Referred by: ${lead.referredByAgentName}`
+                    lead.referredByAgentName && ` • Referred by ${lead.referredByAgentName}`
                   )}
                 </td>
               </tr>
@@ -172,7 +195,7 @@ export default function LeadDetailPage() {
                 <td className="p-2 text-slate-800">{formatDate(lead.createdAt)}</td>
               </tr>
               <tr>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Residential Address</td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Address (City, District, etc.)</td>
                 <td colSpan={3} className="p-2 text-slate-800">{lead.address || '—'}</td>
               </tr>
             </tbody>
@@ -187,16 +210,40 @@ export default function LeadDetailPage() {
           <table className="w-full text-xs border-collapse">
             <tbody>
               <tr className="border-b border-slate-200">
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Course Demanded</td>
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Interested Course</td>
                 <td className="w-1/4 font-bold text-slate-900 p-2 border-r border-slate-200">{lead.courseDemanded || '—'}</td>
                 <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Educational Qualification</td>
                 <td className="w-1/4 p-2 text-slate-800">{lead.educationalQualification || '—'}</td>
               </tr>
+              <tr className="border-b border-slate-200">
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">
+                  {getQualificationSubfieldMeta(lead.educationalQualification).label}
+                </td>
+                <td className="p-2 text-slate-800 border-r border-slate-200">{lead.streamSpecialisation || '—'}</td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Passout Year / Percentage</td>
+                <td className="p-2 text-slate-800">
+                  {[lead.passoutYear ?? null, lead.percentage !== null && lead.percentage !== undefined ? `${lead.percentage}%` : null].filter(Boolean).join(' • ') || '—'}
+                </td>
+              </tr>
+              <tr className="border-b border-slate-200">
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">University / Board</td>
+                <td className="p-2 text-slate-800 border-r border-slate-200">{lead.universityBoard || '—'}</td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Mode (Online / Distance / Regular)</td>
+                <td className="p-2 text-slate-800">{lead.qualificationMode || '—'}</td>
+              </tr>
+              <tr className="border-b border-slate-200">
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Preferred College</td>
+                <td className="p-2 text-slate-800 border-r border-slate-200">{lead.preferredCollege || '—'}</td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Country / State / Area</td>
+                <td className="p-2 text-slate-800">{lead.areaPreferred || '—'}</td>
+              </tr>
               <tr>
                 <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Study Mode</td>
-                <td className="p-2 text-slate-800 border-r border-slate-200">{lead.studyMode || '—'}</td>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Area Preferred</td>
-                <td className="p-2 text-slate-800">{lead.areaPreferred || '—'}</td>
+                <td className="p-2 text-slate-800 border-r border-slate-200">{formatStudyModeLabel(lead.studyMode) || '—'}</td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Academic Year / Budget Range</td>
+                <td className="p-2 text-slate-800">
+                  {[lead.academicYear || null, lead.budgetRange || null].filter(Boolean).join(' • ') || '—'}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -327,40 +374,44 @@ export default function LeadDetailPage() {
 
           {/* Sector Conversion Options */}
           {lead.sector === 'JOBS' ? (
-            lead.candidate?.id ? (
-              <Link href={`/job-candidates/${lead.candidate.id}`}>
-                <Button size="sm" className="bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium h-10 px-4 rounded-xl">
+            canAccessCandidates ? (
+              lead.candidate?.id ? (
+                <Link href={`/job-candidates/${lead.candidate.id}`}>
+                  <Button size="sm" className="bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium h-10 px-4 rounded-xl">
+                    <ExternalLink className="h-4 w-4 mr-1.5" />
+                    View Candidate Profile
+                  </Button>
+                </Link>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => setIsConvertCandidateModalOpen(true)}
+                  className="bg-rose-600 hover:bg-rose-700 text-white shadow-xs text-sm font-semibold h-10 px-4 rounded-xl"
+                >
+                  <UserCheck className="h-4 w-4 mr-1.5" />
+                  Convert to Candidate
+                </Button>
+              )
+            ) : null
+          ) : canAccessStudents ? (
+            lead.leadStatus === 'CONVERTED' || lead.student?.id ? (
+              <Link href={`/students/${lead.student?.id || ''}`}>
+                <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium h-10 px-4 rounded-xl">
                   <ExternalLink className="h-4 w-4 mr-1.5" />
-                  View Candidate Profile
+                  View Student Profile
                 </Button>
               </Link>
             ) : (
               <Button
                 size="sm"
-                onClick={() => setIsConvertCandidateModalOpen(true)}
-                className="bg-rose-600 hover:bg-rose-700 text-white shadow-xs text-sm font-semibold h-10 px-4 rounded-xl"
+                onClick={() => setIsConvertModalOpen(true)}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs text-sm font-semibold h-10 px-4 rounded-xl"
               >
                 <UserCheck className="h-4 w-4 mr-1.5" />
-                Convert to Candidate
+                Convert to Student
               </Button>
             )
-          ) : lead.leadStatus === 'CONVERTED' || lead.student?.id ? (
-            <Link href={`/students/${lead.student?.id || ''}`}>
-              <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium h-10 px-4 rounded-xl">
-                <ExternalLink className="h-4 w-4 mr-1.5" />
-                View Student Profile
-              </Button>
-            </Link>
-          ) : (
-            <Button
-              size="sm"
-              onClick={() => setIsConvertModalOpen(true)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs text-sm font-semibold h-10 px-4 rounded-xl"
-            >
-              <UserCheck className="h-4 w-4 mr-1.5" />
-              Convert to Student
-            </Button>
-          )}
+          ) : null}
 
           <Button
             variant="outline"
@@ -632,33 +683,101 @@ export default function LeadDetailPage() {
             ) : (
               <>
                 <div className="flex justify-between py-1 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Course Demanded:</span>
+                  <span className="text-slate-500 font-medium">Interested Course</span>
                   <span className="font-semibold text-slate-800 text-right">
                     {lead.courseDemanded || '—'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Educational Qualification:</span>
+                  <span className="text-slate-500 font-medium">Preferred College</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.preferredCollege || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Country / State / Area</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.areaPreferred || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Academic Year</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.academicYear || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Budget Range</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.budgetRange || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Study Mode</span>
+                  <span className="font-medium text-slate-800">
+                    {formatStudyModeLabel(lead.studyMode) || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Parent Phone</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.parentPhone || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Educational Qualification</span>
                   <span className="font-medium text-slate-800 text-right">
                     {lead.educationalQualification || '—'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Study Mode:</span>
-                  <span className="font-medium text-slate-800">
-                    {lead.studyMode || '—'}
+                  <span className="text-slate-500 font-medium">
+                    {getQualificationSubfieldMeta(lead.educationalQualification).label}
+                  </span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.streamSpecialisation || '—'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Area Preferred:</span>
+                  <span className="text-slate-500 font-medium">Passout Year</span>
                   <span className="font-medium text-slate-800 text-right">
-                    {lead.areaPreferred || '—'}
+                    {lead.passoutYear ?? '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Percentage</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.percentage !== null && lead.percentage !== undefined ? `${lead.percentage}%` : '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">University / Board</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.universityBoard || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Mode (Online / Distance / Regular)</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.qualificationMode || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Additional Qualifications</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.additionalQualifications || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Age / Gender</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {[lead.age ? `${lead.age} yrs` : null, formatGenderLabel(lead.gender) || null].filter(Boolean).join(' • ') || '—'}
                   </span>
                 </div>
               </>
             )}
             <div className="flex flex-col pt-1">
-              <span className="text-slate-500 font-medium mb-1">Full Address:</span>
+              <span className="text-slate-500 font-medium mb-1">Address (City, District, etc.)</span>
               <span className="font-normal text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-100 whitespace-pre-wrap leading-relaxed text-[11px]">
                 {lead.address || 'No address provided'}
               </span>
@@ -672,13 +791,43 @@ export default function LeadDetailPage() {
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-indigo-600" />
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-                Follow-Up Schedule & Notes
+                Group 3 — Status, Follow-up &amp; Other Details
               </CardTitle>
             </div>
           </CardHeader>
           <CardContent className="p-4 space-y-2.5 text-xs">
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Branch</span>
+              <span className="font-medium text-slate-800">
+                {formatBranchForExcel(lead.branch) || '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Assigned Telecaller</span>
+              <span className="font-medium text-slate-800">
+                {lead.calledBy?.name || 'Unassigned'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Assigned Counsellor</span>
+              <span className="font-medium text-slate-800">
+                {lead.assignedCounsellor || '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Last Call Date</span>
+              <span className="font-medium text-slate-700">
+                {formatDate(lead.previousFollowUp)}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Call Outcome</span>
+              <span className="font-medium text-slate-800">
+                {lead.callOutcome || '—'}
+              </span>
+            </div>
             <div className="flex justify-between items-center py-1 border-b border-slate-100">
-              <span className="text-slate-500 font-medium">Next Scheduled Follow-Up:</span>
+              <span className="text-slate-500 font-medium">Next Follow-up Date &amp; Time</span>
               <span
                 className={
                   isOverdue
@@ -686,17 +835,65 @@ export default function LeadDetailPage() {
                     : 'font-semibold text-slate-800'
                 }
               >
-                {formatDate(lead.nextFollowUp)}
+                {formatDateTime(lead.nextFollowUp)}
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500 font-medium">Previous Follow-Up:</span>
+              <span className="text-slate-500 font-medium">Follow-up Priority</span>
+              <span className="font-medium text-slate-800">
+                {lead.followUpPriority || '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Application Status</span>
+              <span className="font-medium text-slate-800">
+                {lead.applicationStatus || '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Documents Pending</span>
+              <span className="font-medium text-slate-800 text-right">
+                {lead.documentsPending || '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Fee Discussion</span>
+              <span className="font-medium text-slate-800">
+                {lead.feeDiscussion || '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">College Visit Date</span>
               <span className="font-medium text-slate-700">
-                {formatDate(lead.previousFollowUp)}
+                {formatDate(lead.collegeVisitDate)}
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500 font-medium">Last Status Update:</span>
+              <span className="text-slate-500 font-medium">Admission Deadline</span>
+              <span className="font-medium text-slate-700">
+                {formatDate(lead.admissionDeadline)}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Admission Confirmed Date</span>
+              <span className="font-medium text-slate-700">
+                {formatDate(lead.admissionConfirmedDate)}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Lost Reason</span>
+              <span className="font-medium text-slate-800 text-right">
+                {lead.lostReason || '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Next Action</span>
+              <span className="font-medium text-slate-800 text-right">
+                {lead.nextAction || '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Last Status Update</span>
               <span className="font-medium text-slate-700">
                 {formatDateTime(lead.lastUpdate)}
               </span>
@@ -705,7 +902,7 @@ export default function LeadDetailPage() {
             <div className="flex flex-col pt-1.5">
               <span className="text-slate-600 font-semibold mb-1 flex items-center gap-1 text-[11px]">
                 <MessageSquare className="h-3 w-3 text-slate-400" />
-                Student Response / Feedback:
+                Student Response / Feedback
               </span>
               <p className="bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-slate-700 italic text-[11px] leading-relaxed">
                 {lead.feedback || 'No feedback logged yet.'}
@@ -714,7 +911,7 @@ export default function LeadDetailPage() {
 
             <div className="flex flex-col pt-1">
               <span className="text-slate-600 font-semibold mb-1 text-[11px]">
-                Staff Remarks & Action Notes:
+                Remarks
               </span>
               <p className="bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-slate-700 whitespace-pre-wrap text-[11px] leading-relaxed">
                 {lead.remarks || 'No remarks recorded.'}

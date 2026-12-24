@@ -30,8 +30,12 @@ import { getErrorMessage } from '@/lib/api/errors';
 import { useBranchAccess } from '@/lib/constants/branches';
 
 export default function DashboardPage() {
-  const { user, isPrivileged, activeSector } = useAuth();
+  const { user, isPrivileged, activeSector, hasFeature } = useAuth();
   const { isSuperAdmin, accessibleBranches, defaultBranch } = useBranchAccess();
+  const canQueryLeads = activeSector !== 'EDUCATION' && hasFeature('leads');
+  const canQueryReminders =
+    activeSector !== 'EDUCATION' &&
+    (hasFeature('leads') || hasFeature('notifications'));
   const [selectedBranch, setSelectedBranch] = useState<string>('ALL');
   const toast = useToast();
   const [selectedStatusLead, setSelectedStatusLead] = useState<Lead | null>(null);
@@ -48,25 +52,37 @@ export default function DashboardPage() {
       : defaultBranch;
 
   // Queries for stats
-  const { data: allLeadsData, isLoading: isLoadingAll } = useLeads({
-    limit: 5,
-    ...(branchQuery ? { branch: branchQuery } : {}),
-  });
-  const { data: hotLeadsData } = useLeads({
-    leadStatus: 'HOT',
-    limit: 1,
-    ...(branchQuery ? { branch: branchQuery } : {}),
-  });
-  const { data: warmLeadsData } = useLeads({
-    leadStatus: 'WARM',
-    limit: 1,
-    ...(branchQuery ? { branch: branchQuery } : {}),
-  });
-  const { data: coldLeadsData } = useLeads({
-    leadStatus: 'COLD',
-    limit: 1,
-    ...(branchQuery ? { branch: branchQuery } : {}),
-  });
+  const { data: allLeadsData, isLoading: isLoadingAll } = useLeads(
+    {
+      limit: 5,
+      ...(branchQuery ? { branch: branchQuery } : {}),
+    },
+    { enabled: canQueryLeads },
+  );
+  const { data: hotLeadsData } = useLeads(
+    {
+      leadStatus: 'HOT',
+      limit: 1,
+      ...(branchQuery ? { branch: branchQuery } : {}),
+    },
+    { enabled: canQueryLeads },
+  );
+  const { data: warmLeadsData } = useLeads(
+    {
+      leadStatus: 'WARM',
+      limit: 1,
+      ...(branchQuery ? { branch: branchQuery } : {}),
+    },
+    { enabled: canQueryLeads },
+  );
+  const { data: coldLeadsData } = useLeads(
+    {
+      leadStatus: 'COLD',
+      limit: 1,
+      ...(branchQuery ? { branch: branchQuery } : {}),
+    },
+    { enabled: canQueryLeads },
+  );
 
   // Query for today's and overdue follow-up reminders
   const reminderParams = useMemo(() => {
@@ -76,7 +92,10 @@ export default function DashboardPage() {
     return { todayStart, todayEnd, ...(branchQuery ? { branch: branchQuery } : {}) };
   }, [branchQuery]);
 
-  const { data: remindersData, isLoading: isLoadingReminders } = useFollowUpReminders(reminderParams);
+  const { data: remindersData, isLoading: isLoadingReminders } = useFollowUpReminders(
+    reminderParams,
+    { enabled: canQueryReminders },
+  );
 
   const deleteLeadMutation = useDeleteLead();
 

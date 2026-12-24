@@ -14,6 +14,10 @@ import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { educationApi } from '@/features/education/api/education.api';
 import { useAcademicYears, useCollege } from '@/features/education/hooks/useEducation';
+import {
+  calculateStructureTotalFee,
+  normalizeAdditionalCosts,
+} from '@/features/students/utils/feeStructure';
 import { getErrorMessage } from '@/lib/api/errors';
 
 const DURATION_OPTIONS = [
@@ -48,6 +52,9 @@ export default function CollegeFeeStructureDetailPage() {
   const [durationYears, setDurationYears] = useState<number>(3);
   const [academicYear, setAcademicYear] = useState<string>('2026-2027');
   const [yearlyFees, setYearlyFees] = useState<string[]>(['', '', '']);
+  const [additionalCosts, setAdditionalCosts] = useState<Array<{ title: string; price: string }>>(
+    [],
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   const [structureToDelete, setStructureToDelete] = useState<{
@@ -58,7 +65,7 @@ export default function CollegeFeeStructureDetailPage() {
 
   const feeStructures = college?.feeStructures || [];
 
-  const totalFee = useMemo(
+  const yearlyTotal = useMemo(
     () =>
       yearlyFees
         .slice(0, durationYears)
@@ -66,12 +73,21 @@ export default function CollegeFeeStructureDetailPage() {
     [yearlyFees, durationYears],
   );
 
+  const additionalCostsTotal = useMemo(
+    () =>
+      additionalCosts.reduce((sum, item) => sum + Math.max(0, Number(item.price) || 0), 0),
+    [additionalCosts],
+  );
+
+  const totalFee = yearlyTotal + additionalCostsTotal;
+
   const handleOpenAddModal = () => {
     setEditingId(null);
     setCourseName('');
     setDurationYears(3);
     setAcademicYear(academicYears.includes('2026-2027') ? '2026-2027' : academicYears[0] || '2026-2027');
     setYearlyFees(['', '', '']);
+    setAdditionalCosts([]);
     setIsModalOpen(true);
   };
 
@@ -84,12 +100,17 @@ export default function CollegeFeeStructureDetailPage() {
       const amt = structure.yearlyFees?.[idx];
       return amt !== undefined && amt !== null ? String(amt) : '';
     });
+    const existingAdditional = normalizeAdditionalCosts(structure.additionalCosts).map((item) => ({
+      title: item.title,
+      price: String(item.price),
+    }));
 
     setEditingId(structure.id);
     setCourseName(structure.course?.name || '');
     setDurationYears(yearsCount);
     setAcademicYear(structure.academicYear || '2026-2027');
     setYearlyFees(existingFees);
+    setAdditionalCosts(existingAdditional);
     setIsModalOpen(true);
   };
 
@@ -108,6 +129,24 @@ export default function CollegeFeeStructureDetailPage() {
     });
   };
 
+  const handleAddAdditionalCost = () => {
+    setAdditionalCosts((prev) => [...prev, { title: '', price: '' }]);
+  };
+
+  const handleAdditionalCostChange = (
+    index: number,
+    field: 'title' | 'price',
+    value: string,
+  ) => {
+    setAdditionalCosts((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item)),
+    );
+  };
+
+  const handleRemoveAdditionalCost = (index: number) => {
+    setAdditionalCosts((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedCourse = courseName.trim();
@@ -116,10 +155,27 @@ export default function CollegeFeeStructureDetailPage() {
       return;
     }
 
+    for (const item of additionalCosts) {
+      if ((item.price.trim() !== '' || item.title.trim() !== '') && !item.title.trim()) {
+        toast.error('Please enter a title for every additional cost entry');
+        return;
+      }
+    }
+
     const numericFees = yearlyFees.slice(0, durationYears).map((v) => {
       const parsed = Number(v || 0);
       return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
     });
+
+    const sanitizedAdditionalCosts = additionalCosts
+      .filter((item) => item.title.trim().length > 0)
+      .map((item) => {
+        const parsedPrice = Number(item.price || 0);
+        return {
+          title: item.title.trim(),
+          price: Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : 0,
+        };
+      });
 
     setIsSaving(true);
     try {
@@ -129,6 +185,7 @@ export default function CollegeFeeStructureDetailPage() {
         durationYears,
         academicYear: academicYear || '2026-2027',
         yearlyFees: numericFees,
+        additionalCosts: sanitizedAdditionalCosts,
       };
 
       if (editingId) {
@@ -236,14 +293,17 @@ export default function CollegeFeeStructureDetailPage() {
                     <th className="py-3 px-4">Duration</th>
                     <th className="py-3 px-4">Academic Year</th>
                     <th className="py-3 px-4">Year-wise Fees</th>
-                    <th className="py-3 px-4 text-right">Total Fee</th>
+                    <th className="py-3 px-4">Additional Costs</th>
+                    <th className="py-3 px-4 text-right">Total Course Fee</th>
                     {isPrivileged && <th className="py-3 px-4 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {feeStructures.map((s: any) => {
                     const years: number[] = Array.isArray(s.yearlyFees) ? s.yearlyFees : [];
+                    const extras = normalizeAdditionalCosts(s.additionalCosts);
                     const durationCount = s.durationYears || years.length || 1;
+                    const computedTotal = calculateStructureTotalFee(s);
 
                     return (
                       <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
@@ -269,8 +329,27 @@ export default function CollegeFeeStructureDetailPage() {
                             ))}
                           </div>
                         </td>
+                        <td className="py-3.5 px-4">
+                          {extras.length === 0 ? (
+                            <span className="text-slate-400">—</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {extras.map((item, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/70 text-amber-900 text-[11px]"
+                                >
+                                  <span>{item.title}:</span>
+                                  <strong className="font-mono">
+                                    ₹{item.price.toLocaleString('en-IN')}
+                                  </strong>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
                         <td className="py-3.5 px-4 text-right font-bold font-mono text-sm text-slate-900">
-                          ₹{Number(s.totalFee || 0).toLocaleString('en-IN')}
+                          ₹{computedTotal.toLocaleString('en-IN')}
                         </td>
                         {isPrivileged && (
                           <td className="py-3.5 px-4 text-right">
@@ -389,11 +468,82 @@ export default function CollegeFeeStructureDetailPage() {
             ))}
           </div>
 
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
-            <span className="text-xs font-semibold text-slate-700">Total Course Fee</span>
-            <span className="text-base font-bold font-mono text-slate-900">
-              ₹{totalFee.toLocaleString('en-IN')}
-            </span>
+          {/* Additional Costs Section */}
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-700">Additional Costs</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleAddAdditionalCost}
+                className="h-7 px-2.5 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                Add Additional Cost
+              </Button>
+            </div>
+
+            {additionalCosts.length > 0 && (
+              <div className="space-y-2">
+                {additionalCosts.map((item, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-6">
+                      <input
+                        type="text"
+                        value={item.title}
+                        onChange={(e) => handleAdditionalCostChange(idx, 'title', e.target.value)}
+                        placeholder="Title (e.g. Registration Fee)"
+                        aria-label={`Additional Cost Title ${idx + 1}`}
+                        className="w-full p-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                      />
+                    </div>
+                    <div className="col-span-5">
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={item.price}
+                        onChange={(e) => handleAdditionalCostChange(idx, 'price', e.target.value)}
+                        placeholder="Amount (₹)"
+                        aria-label={`Additional Cost Price ${idx + 1}`}
+                        className="w-full p-2 text-xs rounded-xl border border-slate-200 bg-white font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAdditionalCost(idx)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        title="Remove additional cost"
+                        aria-label={`Remove additional cost ${idx + 1}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="flex items-center justify-between text-[11px] text-slate-600">
+              <span>Year-wise Fees Subtotal</span>
+              <span className="font-mono">₹{yearlyTotal.toLocaleString('en-IN')}</span>
+            </div>
+            {additionalCosts.length > 0 && (
+              <div className="flex items-center justify-between text-[11px] text-slate-600">
+                <span>Additional Costs Subtotal</span>
+                <span className="font-mono">₹{additionalCostsTotal.toLocaleString('en-IN')}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
+              <span className="text-xs font-semibold text-slate-700">Total Course Fee</span>
+              <span className="text-base font-bold font-mono text-slate-900">
+                ₹{totalFee.toLocaleString('en-IN')}
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">

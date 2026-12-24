@@ -4,6 +4,8 @@ import {
   CreateLeadDto,
   FollowUpRemindersResult,
   Lead,
+  LeadCsvImportConfirmResult,
+  LeadCsvImportPreviewResult,
   QueryLeadsDto,
   QueryStaffPerformanceParams,
   StaffPerformanceResult,
@@ -77,6 +79,36 @@ export const leadsApi = {
     const response = await apiClient.get<StaffPerformanceResult>(
       '/leads/analytics/staff-performance',
       { params },
+    );
+    return response.data;
+  },
+
+  async previewCsvImport(file: File): Promise<LeadCsvImportPreviewResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await apiClient.post<LeadCsvImportPreviewResult>(
+      '/leads/import/preview',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      },
+    );
+    return response.data;
+  },
+
+  async confirmCsvImport(file: File): Promise<LeadCsvImportConfirmResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await apiClient.post<LeadCsvImportConfirmResult>(
+      '/leads/import/confirm',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      },
     );
     return response.data;
   },

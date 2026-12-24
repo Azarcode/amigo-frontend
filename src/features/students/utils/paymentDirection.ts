@@ -8,6 +8,7 @@ export const PAYMENT_PARTY_OPTIONS: {
   { value: 'AGENT', label: 'Agent' },
   { value: 'COLLEGE', label: 'College' },
   { value: 'AMIGO', label: 'AMIGO' },
+  { value: 'OTHER', label: 'Other' },
 ];
 
 export const PAYMENT_PARTY_LABELS: Record<PaymentParty, string> = {
@@ -15,6 +16,7 @@ export const PAYMENT_PARTY_LABELS: Record<PaymentParty, string> = {
   AGENT: 'Agent',
   COLLEGE: 'College',
   AMIGO: 'AMIGO',
+  OTHER: 'Other',
 };
 
 export const PAYMENT_PARTY_BADGE_CLASS: Record<PaymentParty, string> = {
@@ -22,7 +24,19 @@ export const PAYMENT_PARTY_BADGE_CLASS: Record<PaymentParty, string> = {
   AGENT: 'bg-amber-50 text-amber-800 border-amber-200/80',
   COLLEGE: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
   AMIGO: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+  OTHER: 'bg-violet-50 text-violet-700 border-violet-200/80',
 };
+
+export function formatPaymentPartyLabel(
+  party: PaymentParty,
+  customName?: string | null,
+): string {
+  if (party === 'OTHER') {
+    const trimmed = customName?.trim();
+    return trimmed ? `${trimmed} (Other)` : PAYMENT_PARTY_LABELS.OTHER;
+  }
+  return PAYMENT_PARTY_LABELS[party];
+}
 
 export function normalizePaymentParty(
   value: PaymentParty | string | undefined | null,
@@ -32,7 +46,8 @@ export function normalizePaymentParty(
     value === 'STUDENT' ||
     value === 'AGENT' ||
     value === 'COLLEGE' ||
-    value === 'AMIGO'
+    value === 'AMIGO' ||
+    value === 'OTHER'
   ) {
     return value;
   }
@@ -43,8 +58,36 @@ export function getPaymentDirectionValidationError(
   from: PaymentParty,
   to: PaymentParty,
 ): string | null {
+  if (from === to && from !== 'OTHER') {
+    return `Same-party transfer (${PAYMENT_PARTY_LABELS[from]} → ${PAYMENT_PARTY_LABELS[to]}) is not valid in a student payment ledger.`;
+  }
   if (from === 'COLLEGE' && to === 'AGENT') {
     return 'Direct College to Agent transfers are not valid in a student payment ledger.';
+  }
+  return null;
+}
+
+export function getCustomPartyNameValidationError(
+  from: PaymentParty,
+  to: PaymentParty,
+  fromName?: string | null,
+  toName?: string | null,
+): string | null {
+  const cleanFrom = fromName?.trim() || '';
+  const cleanTo = toName?.trim() || '';
+
+  if (from === 'OTHER' && !cleanFrom) {
+    return 'Please enter the person name for From (Other).';
+  }
+  if (to === 'OTHER' && !cleanTo) {
+    return 'Please enter the person name for To (Other).';
+  }
+  if (
+    from === 'OTHER' &&
+    to === 'OTHER' &&
+    cleanFrom.toLowerCase() === cleanTo.toLowerCase()
+  ) {
+    return 'From and To person names must be different when both are set to Other.';
   }
   return null;
 }
@@ -52,6 +95,8 @@ export function getPaymentDirectionValidationError(
 export function getPaymentDirectionMeta(
   from: PaymentParty,
   to: PaymentParty,
+  fromName?: string | null,
+  toName?: string | null,
 ): {
   categoryLabel: string;
   summaryHint: string;
@@ -149,8 +194,12 @@ export function getPaymentDirectionMeta(
     };
   }
   return {
-    categoryLabel: `${PAYMENT_PARTY_LABELS[from]} → ${PAYMENT_PARTY_LABELS[to]}`,
-    summaryHint: 'Custom directional transfer',
-    affectsStudentBalance: 'NONE',
+    categoryLabel: `${formatPaymentPartyLabel(from, fromName)} → ${formatPaymentPartyLabel(to, toName)}`,
+    summaryHint:
+      from === 'OTHER' || to === 'OTHER'
+        ? `Custom individual transfer (${formatPaymentPartyLabel(from, fromName)} → ${formatPaymentPartyLabel(to, toName)})`
+        : 'Custom directional transfer',
+    affectsStudentBalance:
+      from === 'STUDENT' ? 'CREDIT' : to === 'STUDENT' ? 'REFUND' : 'NONE',
   };
 }

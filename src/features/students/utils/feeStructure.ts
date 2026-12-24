@@ -1,3 +1,8 @@
+export interface AdditionalCostItem {
+  title: string;
+  price: number;
+}
+
 export interface FeeStructureRecord {
   id?: string;
   collegeId?: string;
@@ -5,6 +10,7 @@ export interface FeeStructureRecord {
   academicYear?: string | null;
   durationYears?: number | null;
   yearlyFees?: number[] | null;
+  additionalCosts?: AdditionalCostItem[] | unknown;
   totalFee?: number | null;
   college?: { id?: string; name?: string | null } | null;
   course?: { id?: string; name?: string | null } | null;
@@ -14,10 +20,31 @@ function normalizeLabel(value?: string | null): string {
   return (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+export function normalizeAdditionalCosts(raw: unknown): AdditionalCostItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: AdditionalCostItem[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const record = entry as Record<string, unknown>;
+    const title = String(record.title ?? '').trim();
+    const rawPrice = Number(record.price ?? 0);
+    const price = Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : 0;
+    if (!title && price === 0) continue;
+    items.push({ title: title || 'Additional Cost', price });
+  }
+  return items;
+}
+
 export function calculateStructureTotalFee(fs?: FeeStructureRecord | null): number {
   if (!fs) return 0;
-  if (Array.isArray(fs.yearlyFees) && fs.yearlyFees.length > 0) {
-    return fs.yearlyFees.reduce((sum, val) => sum + Math.max(0, Number(val) || 0), 0);
+  const hasYearlyFees = Array.isArray(fs.yearlyFees) && fs.yearlyFees.length > 0;
+  const additionalCosts = normalizeAdditionalCosts(fs.additionalCosts);
+  if (hasYearlyFees || additionalCosts.length > 0) {
+    const yearlySum = hasYearlyFees
+      ? fs.yearlyFees!.reduce((sum, val) => sum + Math.max(0, Number(val) || 0), 0)
+      : 0;
+    const additionalSum = additionalCosts.reduce((sum, item) => sum + item.price, 0);
+    return yearlySum + additionalSum;
   }
   return Math.max(0, Number(fs.totalFee || 0));
 }

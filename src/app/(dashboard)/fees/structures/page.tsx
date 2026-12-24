@@ -438,48 +438,6 @@ export default function CollegeFeeStructuresPage() {
               </div>
             </div>
 
-            {/* Summary Strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-              <div>
-                <span className="text-[10px] font-semibold uppercase text-slate-500 block">
-                  Total Fee
-                </span>
-                <span className="text-sm font-bold font-mono text-slate-900">
-                  ₹{Number(ledgerData?.summary?.totalFee || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] font-semibold uppercase text-emerald-700 block">
-                  Total Paid
-                </span>
-                <span className="text-sm font-bold font-mono text-emerald-700">
-                  ₹{Number(ledgerData?.summary?.totalPaid || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] font-semibold uppercase text-rose-600 block">
-                  Balance Due
-                </span>
-                <span className="text-sm font-bold font-mono text-rose-700">
-                  ₹{Number(ledgerData?.summary?.balanceDue || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] font-semibold uppercase text-indigo-700 block">
-                  {hasDirectionFilter ? 'Filtered Flow Total' : 'Recorded Payments'}
-                </span>
-                <span className="text-sm font-bold font-mono text-indigo-700">
-                  ₹
-                  {Number(
-                    ledgerData?.summary?.filteredPaymentAmount || 0,
-                  ).toLocaleString('en-IN')}{' '}
-                  <span className="text-[11px] font-sans font-medium text-slate-500">
-                    ({ledgerData?.summary?.totalTransactions || 0} txns)
-                  </span>
-                </span>
-              </div>
-            </div>
-
             {/* Matching Records Table */}
             {isLedgerLoading ? (
               <div className="py-10 flex items-center justify-center">

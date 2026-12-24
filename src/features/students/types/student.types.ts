@@ -29,7 +29,7 @@ export type PaymentMethod =
   | 'PAYMENT_GATEWAY'
   | 'OTHER';
 
-export type PaymentParty = 'STUDENT' | 'AGENT' | 'COLLEGE' | 'AMIGO';
+export type PaymentParty = 'STUDENT' | 'AGENT' | 'COLLEGE' | 'AMIGO' | 'OTHER';
 
 export type DocumentType =
   | 'SSLC_CERTIFICATE'
@@ -84,6 +84,8 @@ export interface StudentPayment {
   paymentMethod: PaymentMethod;
   paymentFrom?: PaymentParty;
   paymentTo?: PaymentParty;
+  paymentFromName?: string | null;
+  paymentToName?: string | null;
   paymentReference?: string | null;
   paymentDate: string;
   paymentStatus: PaymentStatus;
@@ -238,6 +240,21 @@ export interface RecordPaymentDto {
   paymentMethod: PaymentMethod;
   paymentFrom?: PaymentParty;
   paymentTo?: PaymentParty;
+  paymentFromName?: string;
+  paymentToName?: string;
+  paymentReference?: string;
+  paymentDate?: string;
+  receiptUrl?: string;
+  remarks?: string;
+}
+
+export interface RecordBatchPaymentDto {
+  amount: number;
+  paymentMethod: PaymentMethod;
+  paymentFroms: PaymentParty[];
+  paymentTos: PaymentParty[];
+  paymentFromName?: string;
+  paymentToName?: string;
   paymentReference?: string;
   paymentDate?: string;
   receiptUrl?: string;
@@ -249,6 +266,8 @@ export interface UpdatePaymentDto {
   paymentMethod?: PaymentMethod;
   paymentFrom?: PaymentParty;
   paymentTo?: PaymentParty;
+  paymentFromName?: string;
+  paymentToName?: string;
   paymentReference?: string;
   paymentDate?: string;
   receiptUrl?: string;

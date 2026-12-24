@@ -50,18 +50,21 @@ export function useLead(id: string, options?: { enabled?: boolean }) {
   });
 }
 
-export function useFollowUpReminders(params?: {
-  todayStart?: string;
-  todayEnd?: string;
-  branch?: string;
-}) {
+export function useFollowUpReminders(
+  params?: {
+    todayStart?: string;
+    todayEnd?: string;
+    branch?: string;
+  },
+  options?: { enabled?: boolean },
+) {
   const hasToken = typeof window !== 'undefined' && tokenStorage.has();
 
   return useQuery({
     queryKey: LEAD_QUERY_KEYS.reminders(params),
     queryFn: () => leadsApi.getFollowUpReminders(params),
-    enabled: hasToken,
-    refetchInterval: 60000,
+    enabled: hasToken && (options?.enabled ?? true),
+    refetchInterval: (options?.enabled ?? true) ? 60000 : false,
     retry: (failureCount, error) => {
       if (isAuthError(error)) return false;
       return failureCount < 2;
@@ -164,6 +167,26 @@ export function useStaffPerformance(
     retry: (failureCount, error) => {
       if (isAuthError(error)) return false;
       return failureCount < 2;
+    },
+  });
+}
+
+export function usePreviewLeadCsvImport() {
+  return useMutation({
+    mutationFn: (file: File) => leadsApi.previewCsvImport(file),
+  });
+}
+
+export function useConfirmLeadCsvImport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => leadsApi.confirmCsvImport(file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: ['education', 'agents'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'academic-years'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
     },
   });
 }

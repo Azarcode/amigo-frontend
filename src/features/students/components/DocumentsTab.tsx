@@ -28,6 +28,7 @@ import { Card, CardContent } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useToast } from '@/components/common/Toast';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { DocumentVerificationModal } from '@/features/documents/components/DocumentVerificationModal';
 import { GenerateUploadLinkModal } from '@/features/documents/components/GenerateUploadLinkModal';
 import { useDocumentConfigs } from '@/features/documents/hooks/useDocuments';
@@ -55,6 +56,7 @@ export function DocumentsTab({
   documents,
 }: DocumentsTabProps) {
   const toast = useToast();
+  const { hasFeature } = useAuth();
   const queryClient = useQueryClient();
   const deleteMutation = useDeleteDocument();
 
@@ -216,15 +218,17 @@ export function DocumentsTab({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setIsDocDeadlineOpen(true)}
-              className="text-xs font-semibold text-rose-700 hover:bg-rose-50 border-rose-200 cursor-pointer"
-            >
-              <Clock className="h-3.5 w-3.5 mr-1.5" />
-              Set Doc Deadline
-            </Button>
+            {hasFeature('notifications') && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setIsDocDeadlineOpen(true)}
+                className="text-xs font-semibold text-rose-700 hover:bg-rose-50 border-rose-200 cursor-pointer"
+              >
+                <Clock className="h-3.5 w-3.5 mr-1.5" />
+                Set Doc Deadline
+              </Button>
+            )}
 
             <Button
               size="sm"

@@ -24,6 +24,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   UserCheck,
   Users,
   UserSquare2,
@@ -31,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../providers/AuthProvider';
 import { UserRoleBadge } from '@/features/users/components/UserRoleBadge';
+import { OFFICE_ACTIVITY_FEATURE_KEYS } from '@/lib/constants/features';
 import { cn } from '@/lib/utils';
 
 export function Sidebar() {
@@ -38,16 +40,19 @@ export function Sidebar() {
   const {
     user,
     isSuperAdmin,
-    isPrivileged,
     activeSector,
     canSwitchSector,
     setActiveSector,
     canAccessGroupChat,
+    hasFeature,
     logout,
   } = useAuth();
 
   const isFeesActive = pathname.startsWith('/fees');
   const [feesOpen, setFeesOpen] = useState(isFeesActive);
+  const showOfficeActivitiesSection = OFFICE_ACTIVITY_FEATURE_KEYS.some((key) =>
+    key === 'group_chat' ? canAccessGroupChat : hasFeature(key),
+  );
 
   return (
     <aside className="hidden lg:flex w-60 flex-col bg-[#090e1a] text-slate-200 border-r border-slate-800/90 shrink-0 select-none no-print lg:sticky lg:top-0 lg:h-screen lg:max-h-screen">
@@ -125,302 +130,372 @@ export function Sidebar() {
         {activeSector === 'EDUCATION' ? (
           <>
             {/* 2. Enquiries / Leads */}
-            <Link
-              href="/leads"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname === '/leads' || pathname.startsWith('/leads/')
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <Sparkles
+            {hasFeature('leads') && (
+              <Link
+                href="/leads"
                 className={cn(
-                  'h-4 w-4 shrink-0',
-                  pathname === '/leads' || pathname.startsWith('/leads/') ? 'text-rose-400' : 'text-slate-400',
-                )}
-              />
-              <span className="truncate">Enquiries / Leads</span>
-            </Link>
-
-            {/* 3. Students (360° Profile) */}
-            <Link
-              href="/students"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname === '/students' || (pathname.startsWith('/students/') && !pathname.includes('candidates'))
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <UserCheck
-                className={cn('h-4 w-4 shrink-0', pathname.startsWith('/students') ? 'text-rose-400' : 'text-slate-400')}
-              />
-              <span className="truncate">Students (360°)</span>
-            </Link>
-
-            {/* 5. Fee Management (College Fee Structure) */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setFeesOpen(!feesOpen)}
-                className={cn(
-                  'flex items-center justify-between w-full px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                  isFeesActive
-                    ? 'bg-rose-500/10 text-rose-200 font-semibold'
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname === '/leads' || pathname.startsWith('/leads/')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
                 )}
               >
-                <div className="flex items-center gap-3">
-                  <CreditCard
-                    className={cn('h-4 w-4 shrink-0', isFeesActive ? 'text-rose-400' : 'text-slate-400')}
-                  />
-                  <span className="truncate">Fee Management</span>
-                </div>
-                {feesOpen ? (
-                  <ChevronDown className="h-4 w-4 text-slate-400" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-slate-400" />
-                )}
-              </button>
+                <Sparkles
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    pathname === '/leads' || pathname.startsWith('/leads/') ? 'text-rose-400' : 'text-slate-400',
+                  )}
+                />
+                <span className="truncate">Enquiries / Leads</span>
+              </Link>
+            )}
 
-              {feesOpen && (
-                <div className="pl-6 pt-1 space-y-1">
-                  <Link
-                    href="/fees/structures"
-                    className={cn(
-                      'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
-                      pathname.startsWith('/fees/structures')
-                        ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
-                    )}
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                    <span className="truncate">College Fee Structure</span>
-                  </Link>
-                  <Link
-                    href="/fees/tracking"
-                    className={cn(
-                      'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
-                      pathname.startsWith('/fees/tracking')
-                        ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
-                    )}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    <span className="truncate">Student Fee Tracking</span>
-                  </Link>
-                </div>
-              )}
-            </div>
+            {/* 3. Students (360° Profile) */}
+            {hasFeature('students') && (
+              <Link
+                href="/students"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname === '/students' || (pathname.startsWith('/students/') && !pathname.includes('candidates'))
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <UserCheck
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/students') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Students (360°)</span>
+              </Link>
+            )}
+
+            {/* 5. Fee Management (College Fee Structure) */}
+            {hasFeature('fees') && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setFeesOpen(!feesOpen)}
+                  className={cn(
+                    'flex items-center justify-between w-full px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                    isFeesActive
+                      ? 'bg-rose-500/10 text-rose-200 font-semibold'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <CreditCard
+                      className={cn('h-4 w-4 shrink-0', isFeesActive ? 'text-rose-400' : 'text-slate-400')}
+                    />
+                    <span className="truncate">Fee Management</span>
+                  </div>
+                  {feesOpen ? (
+                    <ChevronDown className="h-4 w-4 text-slate-400" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                  )}
+                </button>
+
+                {feesOpen && (
+                  <div className="pl-6 pt-1 space-y-1">
+                    <Link
+                      href="/fees/structures"
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
+                        pathname.startsWith('/fees/structures')
+                          ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
+                      )}
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      <span className="truncate">College Fee Structure</span>
+                    </Link>
+                    <Link
+                      href="/fees/tracking"
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
+                        pathname.startsWith('/fees/tracking')
+                          ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
+                      )}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      <span className="truncate">Student Fee Tracking</span>
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* 6. Agent Partners */}
-            <Link
-              href="/agents"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname.startsWith('/agents')
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <Handshake
-                className={cn('h-4 w-4 shrink-0', pathname.startsWith('/agents') ? 'text-rose-400' : 'text-slate-400')}
-              />
-              <span className="truncate">Agent Partners</span>
-            </Link>
+            {hasFeature('agents') && (
+              <Link
+                href="/agents"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/agents')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Handshake
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/agents') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Agent Partners</span>
+              </Link>
+            )}
 
             {/* 7. Document Management */}
-            <Link
-              href="/documents"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname.startsWith('/documents')
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <FileCheck
-                className={cn('h-4 w-4 shrink-0', pathname.startsWith('/documents') ? 'text-rose-400' : 'text-slate-400')}
-              />
-              <span className="truncate">Documents</span>
-            </Link>
+            {hasFeature('documents') && (
+              <Link
+                href="/documents"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/documents')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <FileCheck
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/documents') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Documents</span>
+              </Link>
+            )}
 
+            {/* 8. Document Tracking */}
+            {hasFeature('document_tracking') && (
+              <Link
+                href="/document-tracking"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/document-tracking') || pathname.startsWith('/couriers')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Package
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    pathname.startsWith('/document-tracking') || pathname.startsWith('/couriers')
+                      ? 'text-rose-400'
+                      : 'text-slate-400',
+                  )}
+                />
+                <span className="truncate">Document Tracking</span>
+              </Link>
+            )}
           </>
         ) : (
           /* JOB RECRUITMENT SECTOR MENU ITEMS */
           <>
             {/* Job Leads */}
-            <Link
-              href="/leads?sector=JOBS"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname === '/leads'
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <Sparkles className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="truncate">Job Leads</span>
-            </Link>
+            {hasFeature('leads') && (
+              <Link
+                href="/leads?sector=JOBS"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname === '/leads'
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Sparkles className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">Job Leads</span>
+              </Link>
+            )}
 
             {/* Job Candidates */}
-            <Link
-              href="/job-candidates"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname.startsWith('/job-candidates')
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <Briefcase className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="truncate">Job Candidates</span>
-            </Link>
+            {hasFeature('job_candidates') && (
+              <Link
+                href="/job-candidates"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/job-candidates')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Briefcase className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">Job Candidates</span>
+              </Link>
+            )}
 
             {/* Companies */}
-            <Link
-              href="/companies"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname.startsWith('/companies')
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="truncate">Companies</span>
-            </Link>
+            {hasFeature('companies') && (
+              <Link
+                href="/companies"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/companies')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">Companies</span>
+              </Link>
+            )}
 
             {/* Agent Partners */}
-            <Link
-              href="/agents"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname.startsWith('/agents')
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <Handshake
-                className={cn('h-4 w-4 shrink-0', pathname.startsWith('/agents') ? 'text-rose-400' : 'text-slate-400')}
-              />
-              <span className="truncate">Agent Partners</span>
-            </Link>
+            {hasFeature('agents') && (
+              <Link
+                href="/agents"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/agents')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Handshake
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/agents') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Agent Partners</span>
+              </Link>
+            )}
           </>
         )}
 
         {/* OFFICE ACTIVITIES CATEGORY (Visible in both Education and Job sectors) */}
-        <div className="pt-2">
-          <div className="px-2 pb-1.5">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-              Office Activities
-            </span>
+        {showOfficeActivitiesSection && (
+          <div className="pt-2">
+            <div className="px-2 pb-1.5">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                Office Activities
+              </span>
+            </div>
+
+            {/* Office Activities / Reception */}
+            {hasFeature('office_reception') && (
+              <Link
+                href="/visitors"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/visitors') || pathname.startsWith('/activities')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <UserSquare2
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    pathname.startsWith('/visitors') || pathname.startsWith('/activities')
+                      ? 'text-rose-400'
+                      : 'text-slate-400',
+                  )}
+                />
+                <span className="truncate">Office & Reception</span>
+              </Link>
+            )}
+
+            {/* Notifications & Reminders */}
+            {hasFeature('notifications') && (
+              <Link
+                href="/notifications"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/notifications')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Bell
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/notifications') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Notifications</span>
+              </Link>
+            )}
+
+            {/* CRM Internal Group Chat */}
+            {canAccessGroupChat && (
+              <Link
+                href="/chat"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/chat')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <MessageSquare
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/chat') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Group Chat</span>
+              </Link>
+            )}
+
+            {/* HR & Staff */}
+            {hasFeature('hr') && (
+              <Link
+                href="/hr"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/hr')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Users
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/hr') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">HR & Staff</span>
+              </Link>
+            )}
+
+            {/* Expenses */}
+            {hasFeature('expenses') && (
+              <Link
+                href="/expenses"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/expenses')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Receipt
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/expenses') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Expenses</span>
+              </Link>
+            )}
+
+            {/* Reports & Analytics */}
+            {hasFeature('reports') && (
+              <Link
+                href="/reports"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/reports')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <BarChart3
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/reports') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Reports & Analytics</span>
+              </Link>
+            )}
+
+            {/* Staff Performance */}
+            {hasFeature('staff_performance') && (
+              <Link
+                href="/staff-performance"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/staff-performance')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <TrendingUp
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/staff-performance') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">Staff Performance</span>
+              </Link>
+            )}
           </div>
-
-          {/* Office Activities / Reception */}
-          <Link
-            href="/visitors"
-            className={cn(
-              'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-              pathname.startsWith('/visitors') || pathname.startsWith('/activities')
-                ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-            )}
-          >
-            <UserSquare2
-              className={cn(
-                'h-4 w-4 shrink-0',
-                pathname.startsWith('/visitors') || pathname.startsWith('/activities')
-                  ? 'text-rose-400'
-                  : 'text-slate-400',
-              )}
-            />
-            <span className="truncate">Office & Reception</span>
-          </Link>
-
-          {/* Notifications & Reminders */}
-          <Link
-            href="/notifications"
-            className={cn(
-              'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-              pathname.startsWith('/notifications')
-                ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-            )}
-          >
-            <Bell
-              className={cn('h-4 w-4 shrink-0', pathname.startsWith('/notifications') ? 'text-rose-400' : 'text-slate-400')}
-            />
-            <span className="truncate">Notifications</span>
-          </Link>
-
-          {/* CRM Internal Group Chat */}
-          {canAccessGroupChat && (
-            <Link
-              href="/chat"
-              className={cn(
-                'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                pathname.startsWith('/chat')
-                  ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-              )}
-            >
-              <MessageSquare
-                className={cn('h-4 w-4 shrink-0', pathname.startsWith('/chat') ? 'text-rose-400' : 'text-slate-400')}
-              />
-              <span className="truncate">Group Chat</span>
-            </Link>
-          )}
-
-          {/* HR & Staff */}
-          <Link
-            href="/hr"
-            className={cn(
-              'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-              pathname.startsWith('/hr')
-                ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-            )}
-          >
-            <Users
-              className={cn('h-4 w-4 shrink-0', pathname.startsWith('/hr') ? 'text-rose-400' : 'text-slate-400')}
-            />
-            <span className="truncate">HR & Staff</span>
-          </Link>
-
-          {/* Expenses */}
-          <Link
-            href="/expenses"
-            className={cn(
-              'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-              pathname.startsWith('/expenses')
-                ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-            )}
-          >
-            <Receipt
-              className={cn('h-4 w-4 shrink-0', pathname.startsWith('/expenses') ? 'text-rose-400' : 'text-slate-400')}
-            />
-            <span className="truncate">Expenses</span>
-          </Link>
-
-          {/* Reports & Analytics */}
-          <Link
-            href="/reports"
-            className={cn(
-              'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-              pathname.startsWith('/reports')
-                ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
-                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
-            )}
-          >
-            <BarChart3
-              className={cn('h-4 w-4 shrink-0', pathname.startsWith('/reports') ? 'text-rose-400' : 'text-slate-400')}
-            />
-            <span className="truncate">Reports & Analytics</span>
-          </Link>
-        </div>
+        )}
 
         <div className="pt-2">
           <div className="px-2 pb-1.5">

@@ -1,4 +1,9 @@
 import { apiClient } from '@/lib/api/client';
+import type {
+  BatchStudentSearchResult,
+  CourierStatus,
+  DocumentBatch,
+} from '../types/courier.types';
 
 export const educationApi = {
   // Dashboard & Reports
@@ -169,22 +174,152 @@ export const educationApi = {
     return res.data;
   },
 
-  // Couriers
-  getCouriers: async (params?: Record<string, any>) => {
-    const res = await apiClient.get<any[]>('/education/couriers', { params });
+  // Batch-Based Document Tracking
+  getDocumentBatches: async (params?: Record<string, any>): Promise<DocumentBatch[]> => {
+    const res = await apiClient.get<DocumentBatch[]>('/education/document-batches', { params });
     return res.data;
   },
-  createCourier: async (data: any) => {
-    const res = await apiClient.post<any>('/education/couriers', data);
+  getDocumentBatchById: async (id: string): Promise<DocumentBatch> => {
+    const res = await apiClient.get<DocumentBatch>(`/education/document-batches/${id}`);
     return res.data;
   },
-  updateCourierStatus: async (id: string, data: any) => {
-    const res = await apiClient.patch<any>(`/education/couriers/${id}/status`, data);
+  searchStudentsForBatch: async (
+    q: string,
+    batchId?: string,
+  ): Promise<BatchStudentSearchResult[]> => {
+    const res = await apiClient.get<BatchStudentSearchResult[]>(
+      '/education/document-batches/students/search',
+      { params: { q: q || undefined, batchId: batchId || undefined } },
+    );
     return res.data;
   },
-  deleteCourier: async (id: string) => {
-    const res = await apiClient.delete<any>(`/education/couriers/${id}`);
+  createDocumentBatch: async (data: {
+    batchName: string;
+    sendingBranch: string;
+    remarks?: string;
+  }): Promise<DocumentBatch> => {
+    const res = await apiClient.post<DocumentBatch>('/education/document-batches', data);
     return res.data;
+  },
+  updateDocumentBatch: async (
+    id: string,
+    data: { batchName?: string; sendingBranch?: string; remarks?: string },
+  ): Promise<DocumentBatch> => {
+    const res = await apiClient.patch<DocumentBatch>(`/education/document-batches/${id}`, data);
+    return res.data;
+  },
+  deleteDocumentBatch: async (id: string) => {
+    const res = await apiClient.delete<any>(`/education/document-batches/${id}`);
+    return res.data;
+  },
+  addStudentsToBatch: async (
+    batchId: string,
+    data: { studentIds: string[]; dispatchGroupId?: string },
+  ): Promise<DocumentBatch> => {
+    const res = await apiClient.post<DocumentBatch>(
+      `/education/document-batches/${batchId}/students`,
+      data,
+    );
+    return res.data;
+  },
+  updateBatchStudentDocuments: async (
+    batchId: string,
+    batchStudentId: string,
+    data: {
+      selectedDocuments?: string[];
+      otherDocuments?: string;
+      remarks?: string;
+      dispatchGroupId?: string;
+    },
+  ): Promise<DocumentBatch> => {
+    const res = await apiClient.patch<DocumentBatch>(
+      `/education/document-batches/${batchId}/students/${batchStudentId}`,
+      data,
+    );
+    return res.data;
+  },
+  removeStudentFromBatch: async (
+    batchId: string,
+    batchStudentId: string,
+  ): Promise<DocumentBatch> => {
+    const res = await apiClient.delete<DocumentBatch>(
+      `/education/document-batches/${batchId}/students/${batchStudentId}`,
+    );
+    return res.data;
+  },
+  createDispatchGroup: async (batchId: string, data: any): Promise<DocumentBatch> => {
+    const res = await apiClient.post<DocumentBatch>(
+      `/education/document-batches/${batchId}/dispatch-groups`,
+      data,
+    );
+    return res.data;
+  },
+  updateDispatchGroup: async (
+    batchId: string,
+    groupId: string,
+    data: any,
+  ): Promise<DocumentBatch> => {
+    const res = await apiClient.patch<DocumentBatch>(
+      `/education/document-batches/${batchId}/dispatch-groups/${groupId}`,
+      data,
+    );
+    return res.data;
+  },
+  updateDispatchGroupStatus: async (
+    batchId: string,
+    groupId: string,
+    data: { status: CourierStatus; remarks?: string },
+  ): Promise<DocumentBatch> => {
+    const res = await apiClient.patch<DocumentBatch>(
+      `/education/document-batches/${batchId}/dispatch-groups/${groupId}/status`,
+      data,
+    );
+    return res.data;
+  },
+  deleteDispatchGroup: async (batchId: string, groupId: string): Promise<DocumentBatch> => {
+    const res = await apiClient.delete<DocumentBatch>(
+      `/education/document-batches/${batchId}/dispatch-groups/${groupId}`,
+    );
+    return res.data;
+  },
+  createBatchMovement: async (batchId: string, data: any): Promise<DocumentBatch> => {
+    const res = await apiClient.post<DocumentBatch>(
+      `/education/document-batches/${batchId}/movements`,
+      data,
+    );
+    return res.data;
+  },
+  updateBatchMovement: async (
+    batchId: string,
+    movementId: string,
+    data: any,
+  ): Promise<DocumentBatch> => {
+    const res = await apiClient.patch<DocumentBatch>(
+      `/education/document-batches/${batchId}/movements/${movementId}`,
+      data,
+    );
+    return res.data;
+  },
+  uploadBatchFile: async (
+    batchId: string,
+    file: File,
+  ): Promise<{ fileUrl: string; fileName: string; size: number; contentType: string }> => {
+    const formData = new FormData();
+    formData.append('batchId', batchId);
+    formData.append('file', file);
+    const res = await apiClient.post('/education/document-batches/upload-file', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return res.data;
+  },
+  fetchBatchFileBlobUrl: async (key: string): Promise<string> => {
+    const res = await apiClient.get('/education/document-batches/files/view', {
+      params: { key },
+      responseType: 'blob',
+    });
+    return URL.createObjectURL(res.data as Blob);
   },
 
   // Notifications

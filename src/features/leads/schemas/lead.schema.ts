@@ -4,10 +4,18 @@ export const sectorEnum = z.enum(['EDUCATION', 'JOBS']);
 
 export const leadStatusEnum = z.enum([
   'NEW',
+  'CONTACTED',
+  'COUNSELLING_DONE',
+  'PARENT_CONTACTED',
+  'INTERESTED',
+  'COLLEGE_VISIT_PLANNED',
+  'APPLICATION_STARTED',
+  'ADMISSION_PROCESSING',
+  'ADMISSION_CONFIRMED',
+  'NOT_INTERESTED',
   'HOT',
   'WARM',
   'COLD',
-  'CONTACTED',
   'FOLLOW_UP',
   'CONVERTED',
   'LOST',
@@ -39,6 +47,49 @@ export const createLeadSchema = z.object({
     .or(z.literal('')),
   areaPreferred: z.string().trim().optional().or(z.literal('')),
   academicYear: z.string().trim().optional().or(z.literal('')),
+  parentPhone: z.string().trim().optional().or(z.literal('')),
+  streamSpecialisation: z.string().trim().optional().or(z.literal('')),
+  passoutYear: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(''))
+    .refine((v) => !v || (/^\d{4}$/.test(v) && Number(v) >= 1950 && Number(v) <= 2100), {
+      message: 'Enter a valid 4-digit passout year',
+    }),
+  percentage: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(''))
+    .refine((v) => !v || (!Number.isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100), {
+      message: 'Percentage must be between 0 and 100',
+    }),
+  universityBoard: z.string().trim().optional().or(z.literal('')),
+  qualificationMode: z.string().trim().optional().or(z.literal('')),
+  additionalQualifications: z.string().trim().optional().or(z.literal('')),
+  age: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(''))
+    .refine((v) => !v || (/^\d+$/.test(v) && Number(v) >= 5 && Number(v) <= 100), {
+      message: 'Age must be between 5 and 100',
+    }),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional().or(z.literal('')),
+  preferredCollege: z.string().trim().optional().or(z.literal('')),
+  budgetRange: z.string().trim().optional().or(z.literal('')),
+  assignedCounsellor: z.string().trim().optional().or(z.literal('')),
+  callOutcome: z.string().trim().optional().or(z.literal('')),
+  followUpPriority: z.string().trim().optional().or(z.literal('')),
+  applicationStatus: z.string().trim().optional().or(z.literal('')),
+  documentsPending: z.string().trim().optional().or(z.literal('')),
+  feeDiscussion: z.string().trim().optional().or(z.literal('')),
+  collegeVisitDate: z.string().optional().or(z.literal('')),
+  admissionDeadline: z.string().optional().or(z.literal('')),
+  admissionConfirmedDate: z.string().optional().or(z.literal('')),
+  lostReason: z.string().trim().optional().or(z.literal('')),
+  nextAction: z.string().trim().optional().or(z.literal('')),
 
   // Job Sector
   currentLocation: z.string().trim().optional().or(z.literal('')),

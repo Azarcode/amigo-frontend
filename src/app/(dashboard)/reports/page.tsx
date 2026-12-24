@@ -13,7 +13,6 @@ import {
   Receipt,
   RefreshCw,
   TrendingUp,
-  Users,
   Wallet,
 } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
@@ -108,14 +107,7 @@ export default function ReportsAndAnalyticsPage() {
     });
     csvContent += '\n';
 
-    // 4. Counsellor Performance
-    csvContent += '4. COUNSELLOR PERFORMANCE\nName,Role,Total Enquiries,Converted,Students Assigned,Conversion Rate (%)\n';
-    (reports.counsellorPerformance || []).forEach((c: any) => {
-      csvContent += `"${c.name}","${c.role}",${c.enquiries},${c.converted},${c.admissionsCount},${c.conversionRate}%\n`;
-    });
-    csvContent += '\n';
-
-    // 5. Student Discounts Summary
+    // 4. Student Discounts Summary
     if (reports.discountSummary) {
       csvContent += '7. STUDENT FEE & DISCOUNT AUDIT SUMMARY\n';
       csvContent += `Discounted Students,${reports.discountSummary.discountedStudentsCount}\n`;
@@ -168,7 +160,7 @@ export default function ReportsAndAnalyticsPage() {
             Executive Reports & Analytics
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Real-time business trends, admissions funnels, standalone fee statements, and counsellor benchmarks.
+            Real-time business trends, admissions funnels, and standalone fee statements.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -734,67 +726,6 @@ export default function ReportsAndAnalyticsPage() {
                           </tr>
                         );
                       })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Section 6: Chart 7 - Counsellor Performance Benchmarks */}
-          <Card className="shadow-xs">
-            <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-rose-600" />
-                <CardTitle className="text-sm font-bold text-slate-900">
-                  Counsellor Performance Benchmarks
-                </CardTitle>
-              </div>
-              <Badge variant="purple" className="text-[10px]">Staff Accountability</Badge>
-            </CardHeader>
-            <CardContent className="pt-3">
-              {(!reports.counsellorPerformance || reports.counsellorPerformance.length === 0) ? (
-                <div className="p-8 text-center text-xs text-slate-400">
-                  No counsellor activity recorded in this date range.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-3">Counsellor</th>
-                        <th className="py-2.5 px-3">Role</th>
-                        <th className="py-2.5 px-3 text-center">Assigned Enquiries</th>
-                        <th className="py-2.5 px-3 text-center">Converted</th>
-                        <th className="py-2.5 px-3 text-center">Admissions Handled</th>
-                        <th className="py-2.5 px-3 text-right">Conversion Ratio</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {reports.counsellorPerformance.map((c: any) => (
-                        <tr key={c.id} className="hover:bg-slate-50/70">
-                          <td className="py-3 px-3 font-semibold text-slate-900">
-                            {c.name}
-                          </td>
-                          <td className="py-3 px-3 text-slate-500">
-                            <Badge variant="purple" className="text-[10px]">{c.role}</Badge>
-                          </td>
-                          <td className="py-3 px-3 text-center text-slate-700 font-mono font-medium">
-                            {c.enquiries}
-                          </td>
-                          <td className="py-3 px-3 text-center text-emerald-600 font-mono font-bold">
-                            {c.converted}
-                          </td>
-                          <td className="py-3 px-3 text-center text-slate-600 font-mono">
-                            {c.admissionsCount}
-                          </td>
-                          <td className="py-3 px-3 text-right">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                              {c.conversionRate}%
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
                     </tbody>
                   </table>
                 </div>

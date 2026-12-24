@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { Briefcase, Filter, GraduationCap, LayoutGrid, RotateCcw, Search } from 'lucide-react';
 import { Button } from '@/components/common/Button';
+import { DatePicker } from '@/components/common/DatePicker';
+import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useAcademicYears } from '@/features/education/hooks/useEducation';
@@ -39,8 +41,22 @@ export function LeadFilters({
       value: u.id,
     })) || [];
 
+  const counsellorOptions =
+    usersData?.data.map((u) => ({
+      label: `${u.name} (${u.role.replace('_', ' ')})`,
+      value: u.name,
+    })) || [];
+
   const hasActiveAdvanced =
-    !!filters.studyMode || !!filters.source || !!filters.calledById || !!filters.courseDemanded;
+    !!filters.studyMode ||
+    !!filters.source ||
+    !!filters.calledById ||
+    !!filters.assignedCounsellor ||
+    !!filters.courseDemanded ||
+    !!filters.createdFrom ||
+    !!filters.createdTo ||
+    !!filters.nextFollowUpFrom ||
+    !!filters.nextFollowUpTo;
 
   return (
     <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4 mb-5">
@@ -181,13 +197,21 @@ export function LeadFilters({
           options={[
             { label: 'All Statuses', value: '' },
             { label: 'New', value: 'NEW' },
+            { label: 'Contacted', value: 'CONTACTED' },
+            { label: 'Counselling Done', value: 'COUNSELLING_DONE' },
+            { label: 'Parent Contacted', value: 'PARENT_CONTACTED' },
+            { label: 'Interested', value: 'INTERESTED' },
+            { label: 'College Visit Planned', value: 'COLLEGE_VISIT_PLANNED' },
+            { label: 'Application Started', value: 'APPLICATION_STARTED' },
+            { label: 'Admission Processing', value: 'ADMISSION_PROCESSING' },
+            { label: 'Admission Confirmed', value: 'ADMISSION_CONFIRMED' },
+            { label: 'Not Interested', value: 'NOT_INTERESTED' },
+            { label: 'Lost', value: 'LOST' },
             { label: 'Hot', value: 'HOT' },
             { label: 'Warm', value: 'WARM' },
             { label: 'Cold', value: 'COLD' },
-            { label: 'Contacted', value: 'CONTACTED' },
             { label: 'Follow Up', value: 'FOLLOW_UP' },
             { label: 'Converted', value: 'CONVERTED' },
-            { label: 'Lost', value: 'LOST' },
           ]}
           className="h-9 rounded-lg text-xs font-medium"
         />
@@ -261,7 +285,7 @@ export function LeadFilters({
 
           {isPrivileged && (
             <Select
-              label="Assigned Staff"
+              label="Assigned Telecaller"
               value={filters.calledById || ''}
               onChange={(e) =>
                 onFilterChange({
@@ -269,10 +293,82 @@ export function LeadFilters({
                   page: 1,
                 })
               }
-              options={[{ label: 'All Staff', value: '' }, ...staffOptions]}
+              options={[{ label: 'All Telecallers', value: '' }, ...staffOptions]}
               className="h-9 rounded-lg text-xs font-medium"
             />
           )}
+
+          {isPrivileged ? (
+            <Select
+              label="Assigned Counsellor"
+              value={filters.assignedCounsellor || ''}
+              onChange={(e) =>
+                onFilterChange({
+                  assignedCounsellor: e.target.value || undefined,
+                  page: 1,
+                })
+              }
+              options={[{ label: 'All Counsellors', value: '' }, ...counsellorOptions]}
+              className="h-9 rounded-lg text-xs font-medium"
+            />
+          ) : (
+            <Input
+              label="Assigned Counsellor"
+              placeholder="Filter by counsellor name..."
+              value={filters.assignedCounsellor || ''}
+              onChange={(e) =>
+                onFilterChange({
+                  assignedCounsellor: e.target.value || undefined,
+                  page: 1,
+                })
+              }
+              className="h-9 rounded-lg text-xs font-medium"
+            />
+          )}
+
+          <DatePicker
+            label="Created Date From"
+            value={filters.createdFrom || ''}
+            onChange={(e) =>
+              onFilterChange({
+                createdFrom: e.target.value || undefined,
+                page: 1,
+              })
+            }
+          />
+
+          <DatePicker
+            label="Created Date To"
+            value={filters.createdTo || ''}
+            onChange={(e) =>
+              onFilterChange({
+                createdTo: e.target.value || undefined,
+                page: 1,
+              })
+            }
+          />
+
+          <DatePicker
+            label="Next Follow-up From"
+            value={filters.nextFollowUpFrom || ''}
+            onChange={(e) =>
+              onFilterChange({
+                nextFollowUpFrom: e.target.value || undefined,
+                page: 1,
+              })
+            }
+          />
+
+          <DatePicker
+            label="Next Follow-up To"
+            value={filters.nextFollowUpTo || ''}
+            onChange={(e) =>
+              onFilterChange({
+                nextFollowUpTo: e.target.value || undefined,
+                page: 1,
+              })
+            }
+          />
         </div>
       )}
     </div>

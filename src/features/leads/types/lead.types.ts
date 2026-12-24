@@ -2,12 +2,22 @@ import { Role } from '@/features/auth/types/auth.types';
 
 export type Sector = 'EDUCATION' | 'JOBS';
 
+export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
+
 export type LeadStatus =
   | 'NEW'
+  | 'CONTACTED'
+  | 'COUNSELLING_DONE'
+  | 'PARENT_CONTACTED'
+  | 'INTERESTED'
+  | 'COLLEGE_VISIT_PLANNED'
+  | 'APPLICATION_STARTED'
+  | 'ADMISSION_PROCESSING'
+  | 'ADMISSION_CONFIRMED'
+  | 'NOT_INTERESTED'
   | 'HOT'
   | 'WARM'
   | 'COLD'
-  | 'CONTACTED'
   | 'FOLLOW_UP'
   | 'CONVERTED'
   | 'LOST';
@@ -50,6 +60,7 @@ export interface Lead {
   serialNumber: number;
   studentName: string;
   phoneNumber: string;
+  parentPhone?: string | null;
   email?: string | null;
   sector: Sector;
   leadStatus: LeadStatus;
@@ -59,9 +70,30 @@ export interface Lead {
   // Education fields
   courseDemanded?: string | null;
   educationalQualification?: string | null;
+  streamSpecialisation?: string | null;
+  passoutYear?: number | null;
+  percentage?: number | null;
+  universityBoard?: string | null;
+  qualificationMode?: string | null;
+  additionalQualifications?: string | null;
+  age?: number | null;
+  gender?: Gender | null;
+  preferredCollege?: string | null;
+  budgetRange?: string | null;
   studyMode?: StudyMode | null;
   areaPreferred?: string | null;
   academicYear?: string | null;
+  assignedCounsellor?: string | null;
+  callOutcome?: string | null;
+  followUpPriority?: string | null;
+  applicationStatus?: string | null;
+  documentsPending?: string | null;
+  feeDiscussion?: string | null;
+  collegeVisitDate?: string | null;
+  admissionDeadline?: string | null;
+  admissionConfirmedDate?: string | null;
+  lostReason?: string | null;
+  nextAction?: string | null;
 
   // Job fields
   currentLocation?: string | null;
@@ -116,6 +148,7 @@ export interface Lead {
 export interface CreateLeadDto {
   studentName: string;
   phoneNumber: string;
+  parentPhone?: string;
   email?: string;
   sector?: Sector;
   leadStatus?: LeadStatus;
@@ -125,9 +158,30 @@ export interface CreateLeadDto {
   // Education fields
   courseDemanded?: string;
   educationalQualification?: string;
+  streamSpecialisation?: string;
+  passoutYear?: number;
+  percentage?: number;
+  universityBoard?: string;
+  qualificationMode?: string;
+  additionalQualifications?: string;
+  age?: number;
+  gender?: Gender;
+  preferredCollege?: string;
+  budgetRange?: string;
   studyMode?: StudyMode;
   areaPreferred?: string;
   academicYear?: string;
+  assignedCounsellor?: string;
+  callOutcome?: string;
+  followUpPriority?: string;
+  applicationStatus?: string;
+  documentsPending?: string;
+  feeDiscussion?: string;
+  collegeVisitDate?: string;
+  admissionDeadline?: string;
+  admissionConfirmedDate?: string;
+  lostReason?: string;
+  nextAction?: string;
 
   // Job fields
   currentLocation?: string;
@@ -156,6 +210,7 @@ export interface CreateLeadDto {
 export interface UpdateLeadDto {
   studentName?: string;
   phoneNumber?: string;
+  parentPhone?: string;
   email?: string;
   sector?: Sector;
   leadStatus?: LeadStatus;
@@ -165,9 +220,30 @@ export interface UpdateLeadDto {
   // Education fields
   courseDemanded?: string;
   educationalQualification?: string;
+  streamSpecialisation?: string;
+  passoutYear?: number | null;
+  percentage?: number | null;
+  universityBoard?: string;
+  qualificationMode?: string;
+  additionalQualifications?: string;
+  age?: number | null;
+  gender?: Gender | null;
+  preferredCollege?: string;
+  budgetRange?: string;
   studyMode?: StudyMode;
   areaPreferred?: string;
   academicYear?: string;
+  assignedCounsellor?: string;
+  callOutcome?: string;
+  followUpPriority?: string;
+  applicationStatus?: string;
+  documentsPending?: string;
+  feeDiscussion?: string;
+  collegeVisitDate?: string;
+  admissionDeadline?: string;
+  admissionConfirmedDate?: string;
+  lostReason?: string;
+  nextAction?: string;
 
   // Job fields
   currentLocation?: string;
@@ -202,6 +278,7 @@ export interface QueryLeadsParams {
   source?: LeadSource;
   courseDemanded?: string;
   calledById?: string;
+  assignedCounsellor?: string;
   referredByAgentId?: string;
   referredByAgentName?: string;
   branch?: string;
@@ -209,6 +286,8 @@ export interface QueryLeadsParams {
   search?: string;
   nextFollowUpFrom?: string;
   nextFollowUpTo?: string;
+  createdFrom?: string;
+  createdTo?: string;
   sortBy?: 'createdAt' | 'updatedAt' | 'nextFollowUp' | 'lastUpdate' | 'serialNumber';
   sortOrder?: 'asc' | 'desc';
 }
@@ -310,10 +389,32 @@ export interface StaffBreakdownItem {
   name: string;
   email: string;
   role: Role;
+  branch?: string;
   periodLeadsCount: number;
   allTimeLeadsCount: number;
   convertedCount: number;
+  followUpsCompleted?: number;
+  admissionsConfirmed?: number;
+  presentDays?: number;
+  absentDays?: number;
+  leaveDays?: number;
+  halfDays?: number;
+  attendancePercentage?: number;
+  performanceScore?: number;
   sharePercent: number;
+}
+
+export interface BestPerformerSummary {
+  userId: string;
+  name: string;
+  role: Role;
+  branch: string;
+  periodLabel: string;
+  leadsCreated: number;
+  followUpsCompleted: number;
+  admissionsConfirmed: number;
+  attendancePercentage: number;
+  performanceScore: number;
 }
 
 export interface StaffPerformanceEmployeeOption {
@@ -348,7 +449,88 @@ export interface StaffPerformanceResult {
     employeeAveragePerPeriod: number | null;
     peakBucket: { label: string; count: number } | null;
     activeCreatorsCount: number;
+    totalLeadsCreated?: number;
+    totalFollowUpsCompleted?: number;
+    totalAdmissionsConfirmed?: number;
+    totalPresentDays?: number;
+    totalAbsentDays?: number;
+    totalLeaveDays?: number;
+    averageAttendancePercentage?: number;
+    averagePerformanceScore?: number;
   };
+  bestPerformer?: BestPerformerSummary | null;
   staffBreakdown: StaffBreakdownItem[];
   employees: StaffPerformanceEmployeeOption[];
+}
+
+export type ImportPreviewRowStatus = 'NEW' | 'UPDATE' | 'DUPLICATE' | 'INVALID';
+
+export interface DuplicateLeadMatchSummary {
+  id: string;
+  leadIdLabel: string;
+  studentName: string;
+  phoneNumber: string;
+  branch: string | null;
+}
+
+export interface LeadCsvImportPreviewRow {
+  rowNumber: number;
+  leadIdInput: string;
+  studentName: string;
+  phoneNumber: string;
+  branch: string;
+  leadStatus: string;
+  status: ImportPreviewRowStatus;
+  existingLeadId?: string;
+  existingLeadLabel?: string;
+  existingStudentName?: string;
+  changedFields: string[];
+  duplicateMatches: DuplicateLeadMatchSummary[];
+  errors: string[];
+}
+
+export interface LeadCsvImportPreviewResult {
+  fileName: string;
+  headerWarnings: {
+    missingColumns: string[];
+    unexpectedColumns: string[];
+  };
+  summary: {
+    totalRows: number;
+    newLeads: number;
+    existingLeadsToUpdate: number;
+    duplicateRecords: number;
+    invalidRows: number;
+  };
+  rows: LeadCsvImportPreviewRow[];
+}
+
+export interface LeadCsvImportFailedRow {
+  rowNumber: number;
+  leadIdInput: string;
+  studentName: string;
+  reason: string;
+}
+
+export interface LeadCsvImportSkippedDuplicateRow {
+  rowNumber: number;
+  leadIdInput: string;
+  studentName: string;
+  phoneNumber: string;
+  reason: string;
+  matchedLeads: DuplicateLeadMatchSummary[];
+}
+
+export interface LeadCsvImportConfirmResult {
+  importLogId: string;
+  fileName: string;
+  totalRows: number;
+  createdCount: number;
+  updatedCount: number;
+  skippedDuplicates: number;
+  failedCount: number;
+  createdLeads: Array<{ rowNumber: number; id: string; leadIdLabel: string; studentName: string }>;
+  updatedLeads: Array<{ rowNumber: number; id: string; leadIdLabel: string; studentName: string }>;
+  skippedDuplicateRows: LeadCsvImportSkippedDuplicateRow[];
+  failedRows: LeadCsvImportFailedRow[];
 }

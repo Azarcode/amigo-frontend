@@ -52,7 +52,10 @@ export function LeadTable({
   currentPage = 1,
   pageSize = 10,
 }: LeadTableProps) {
-  const { isPrivileged } = useAuth();
+  const { isPrivileged, hasFeature } = useAuth();
+  const canAccessStudents = hasFeature('students');
+  const canAccessCandidates = hasFeature('job_candidates');
+  const canAccessCompanies = hasFeature('companies');
 
   return (
     <div className="overflow-x-auto">
@@ -173,9 +176,12 @@ export function LeadTable({
                             {lead.studyMode}
                           </span>
                         )}
-                        {lead.areaPreferred && (
-                          <span className="truncate max-w-[130px] text-[11px]" title={lead.areaPreferred}>
-                            {lead.areaPreferred}
+                        {(lead.preferredCollege || lead.areaPreferred) && (
+                          <span
+                            className="truncate max-w-[140px] text-[11px]"
+                            title={lead.preferredCollege || lead.areaPreferred || ''}
+                          >
+                            {lead.preferredCollege || lead.areaPreferred}
                           </span>
                         )}
                       </div>
@@ -251,47 +257,59 @@ export function LeadTable({
                   <div className="inline-flex items-center justify-end gap-1">
                     {lead.leadStatus === 'CONVERTED' ? (
                       lead.student?.id ? (
-                        <Link href={`/students/${lead.student.id}`}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            title="View Enrolled Student"
-                            className="h-8 px-2.5 text-xs text-rose-700 hover:bg-rose-50 font-semibold whitespace-nowrap cursor-pointer"
-                          >
-                            <GraduationCap className="h-3.5 w-3.5 mr-1 shrink-0" />
-                            Student
-                          </Button>
-                        </Link>
+                        canAccessStudents ? (
+                          <Link href={`/students/${lead.student.id}`}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title="View Enrolled Student"
+                              className="h-8 px-2.5 text-xs text-rose-700 hover:bg-rose-50 font-semibold whitespace-nowrap cursor-pointer"
+                            >
+                              <GraduationCap className="h-3.5 w-3.5 mr-1 shrink-0" />
+                              Student
+                            </Button>
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-slate-400 font-medium px-2">Converted</span>
+                        )
                       ) : lead.candidate?.id ? (
-                        <Link href={`/job-candidates/${lead.candidate.id}`}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            title="View Candidate Dossier"
-                            className="h-8 px-2.5 text-xs text-amber-700 hover:bg-amber-50 font-semibold whitespace-nowrap cursor-pointer"
-                          >
-                            <Briefcase className="h-3.5 w-3.5 mr-1 shrink-0" />
-                            Candidate
-                          </Button>
-                        </Link>
+                        canAccessCandidates ? (
+                          <Link href={`/job-candidates/${lead.candidate.id}`}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title="View Candidate Dossier"
+                              className="h-8 px-2.5 text-xs text-amber-700 hover:bg-amber-50 font-semibold whitespace-nowrap cursor-pointer"
+                            >
+                              <Briefcase className="h-3.5 w-3.5 mr-1 shrink-0" />
+                              Candidate
+                            </Button>
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-slate-400 font-medium px-2">Converted</span>
+                        )
                       ) : lead.company?.id ? (
-                        <Link href={`/companies/${lead.company.id}`}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            title="View Company Profile"
-                            className="h-8 px-2.5 text-xs text-emerald-700 hover:bg-emerald-50 font-semibold whitespace-nowrap cursor-pointer"
-                          >
-                            <Building2 className="h-3.5 w-3.5 mr-1 shrink-0" />
-                            Company
-                          </Button>
-                        </Link>
+                        canAccessCompanies ? (
+                          <Link href={`/companies/${lead.company.id}`}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title="View Company Profile"
+                              className="h-8 px-2.5 text-xs text-emerald-700 hover:bg-emerald-50 font-semibold whitespace-nowrap cursor-pointer"
+                            >
+                              <Building2 className="h-3.5 w-3.5 mr-1 shrink-0" />
+                              Company
+                            </Button>
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-slate-400 font-medium px-2">Converted</span>
+                        )
                       ) : (
                         <span className="text-xs text-slate-400 font-medium px-2">Converted</span>
                       )
                     ) : (
                       <>
-                        {!isJobLead && onConvertLead && (
+                        {!isJobLead && onConvertLead && canAccessStudents && (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -304,7 +322,7 @@ export function LeadTable({
                           </Button>
                         )}
 
-                        {isJobLead && onConvertCandidate && (
+                        {isJobLead && onConvertCandidate && canAccessCandidates && (
                           <Button
                             variant="ghost"
                             size="sm"

@@ -5,16 +5,23 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert } from '@/components/common/Alert';
+import { AllowedFeaturesDropdown } from '@/components/common/AllowedFeaturesDropdown';
 import { Button } from '@/components/common/Button';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { useToast } from '@/components/common/Toast';
 import { SafeUser } from '@/features/auth/types/auth.types';
+import { educationApi } from '@/features/education/api/education.api';
 import { useCreateUser, useUpdateUser } from '../hooks/useUsers';
 import { CreateUserFormData, createUserSchema } from '../schemas/user.schema';
 import { getErrorMessage } from '@/lib/api/errors';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { normalizeBranchList, useBranchAccess } from '@/lib/constants/branches';
+import {
+  FeatureKey,
+  buildMenuPermissionsPayload,
+  extractSelectedFeatureKeys,
+} from '@/lib/constants/features';
 
 export interface UserFormProps {
   initialData?: SafeUser;
@@ -24,9 +31,12 @@ export interface UserFormProps {
 export function UserForm({ initialData, isEditing = false }: UserFormProps) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, isSuperAdmin } = useAuth();
+  const { user: currentUser, isAdmin, isSuperAdmin, refreshProfile } = useAuth();
   const { accessibleBranches, defaultBranch } = useBranchAccess();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedFeatures, setSelectedFeatures] = useState<FeatureKey[]>(() =>
+    initialData ? extractSelectedFeatureKeys(initialData) : [],
+  );
 
   const createUserMutation = useCreateUser();
   const updateUserMutation = useUpdateUser();
@@ -37,6 +47,7 @@ export function UserForm({ initialData, isEditing = false }: UserFormProps) {
 
   const {
     register,
+    watch,
     handleSubmit,
     formState: { errors },
   } = useForm<CreateUserFormData>({
@@ -52,6 +63,8 @@ export function UserForm({ initialData, isEditing = false }: UserFormProps) {
     },
   });
 
+  const watchedRole = watch('role');
+
   const onSubmit = async (data: CreateUserFormData) => {
     setErrorMsg(null);
     const chosenBranch = data.branch || defaultBranch;
@@ -65,6 +78,15 @@ export function UserForm({ initialData, isEditing = false }: UserFormProps) {
             ...(isSuperAdmin ? { allowedBranches: [chosenBranch] } : {}),
           },
         });
+        if (isSuperAdmin && initialData.role !== 'SUPER_ADMIN') {
+          await educationApi.updateUserPermissions(initialData.id, {
+            menuPermissions: buildMenuPermissionsPayload(selectedFeatures),
+            canAccessGroupChat: selectedFeatures.includes('group_chat'),
+          });
+        }
+        if (initialData.id === currentUser?.id) {
+          await refreshProfile();
+        }
         toast.success(`User profile for ${data.name} updated successfully`);
       } else {
         await createUserMutation.mutateAsync({
@@ -75,6 +97,12 @@ export function UserForm({ initialData, isEditing = false }: UserFormProps) {
           role: data.role,
           status: data.status,
           allowedBranches: [chosenBranch],
+          ...(isSuperAdmin && data.role !== 'SUPER_ADMIN'
+            ? {
+                menuPermissions: buildMenuPermissionsPayload(selectedFeatures),
+                canAccessGroupChat: selectedFeatures.includes('group_chat'),
+              }
+            : {}),
         });
         toast.success(`User account for ${data.name} created successfully`);
       }
@@ -139,16 +167,6 @@ export function UserForm({ initialData, isEditing = false }: UserFormProps) {
           {...register('phone')}
         />
 
-        {(!isEditing || isSuperAdmin) && (
-          <Select
-            label="Assigned Branch *"
-            disabled={!isSuperAdmin && accessibleBranches.length <= 1}
-            error={errors.branch?.message}
-            options={accessibleBranches.map((b) => ({ label: b, value: b }))}
-            {...register('branch')}
-          />
-        )}
-
         {!isEditing && (
           <>
             <Select
@@ -181,6 +199,13 @@ export function UserForm({ initialData, isEditing = false }: UserFormProps) {
           </>
         )}
       </div>
+
+      {isSuperAdmin && (isEditing ? initialData?.role !== 'SUPER_ADMIN' : watchedRole !== 'SUPER_ADMIN') && (
+        <AllowedFeaturesDropdown
+          selectedFeatures={selectedFeatures}
+          onChange={setSelectedFeatures}
+        />
+      )}
 
       <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
         <Button

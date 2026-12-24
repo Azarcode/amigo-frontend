@@ -77,8 +77,8 @@ export default function LoginPage() {
             <h2 className="text-lg font-bold text-slate-900">
               Welcome back
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
-               enter credentials to continue
+            <p className="text-xs text-slate-500 mt-1 font-bold">
+               Enter Credentials to Continue
             </p>
           </div>
 

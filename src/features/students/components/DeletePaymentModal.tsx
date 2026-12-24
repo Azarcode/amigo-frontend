@@ -10,7 +10,7 @@ import { formatDate } from '@/lib/utils';
 import { useDeletePayment } from '../hooks/useStudents';
 import { StudentPayment } from '../types/student.types';
 import {
-  PAYMENT_PARTY_LABELS,
+  formatPaymentPartyLabel,
   getPaymentDirectionMeta,
   normalizePaymentParty,
 } from '../utils/paymentDirection';
@@ -46,7 +46,12 @@ export function DeletePaymentModal({
 
   const paymentFrom = normalizePaymentParty(payment.paymentFrom, 'STUDENT');
   const paymentTo = normalizePaymentParty(payment.paymentTo, 'AMIGO');
-  const directionMeta = getPaymentDirectionMeta(paymentFrom, paymentTo);
+  const directionMeta = getPaymentDirectionMeta(
+    paymentFrom,
+    paymentTo,
+    payment.paymentFromName,
+    payment.paymentToName,
+  );
 
   const currentPaid = student.feePaid || 0;
   const currentBalance = student.feeBalance || 0;
@@ -119,7 +124,8 @@ export function DeletePaymentModal({
             <div>
               <span className="text-slate-400 block">Payment Direction</span>
               <span className="font-semibold text-slate-800">
-                {PAYMENT_PARTY_LABELS[paymentFrom]} → {PAYMENT_PARTY_LABELS[paymentTo]}
+                {formatPaymentPartyLabel(paymentFrom, payment.paymentFromName)} →{' '}
+                {formatPaymentPartyLabel(paymentTo, payment.paymentToName)}
               </span>
             </div>
             <div>

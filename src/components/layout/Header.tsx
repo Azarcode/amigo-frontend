@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 
 export function Header() {
   const pathname = usePathname();
-  const { user, isPrivileged, activeSector, canSwitchSector, setActiveSector } = useAuth();
+  const { user, activeSector, canSwitchSector, setActiveSector, hasFeature } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const getPageTitle = () => {
@@ -24,13 +24,15 @@ export function Header() {
     if (pathname.startsWith('/fees/tracking')) return 'Student Fee Tracking';
     if (pathname.startsWith('/fees/structures')) return 'College Fee Structure';
     if (pathname.startsWith('/agents')) return 'Agent Partners & Commissions';
-    if (pathname.startsWith('/documents')) return 'Document Management & Configuration';
+    if (pathname.startsWith('/document-tracking') || pathname.startsWith('/couriers')) return 'Document Tracking';
+    if (pathname.startsWith('/documents')) return 'Documents';
     if (pathname.startsWith('/notifications')) return 'Entrance Exams & Notifications';
     if (pathname.startsWith('/chat')) return 'CRM Internal Group Chat';
     if (pathname.startsWith('/visitors')) return 'Office Visitor Registration';
     if (pathname.startsWith('/hr')) return 'HR & Employee Management';
     if (pathname.startsWith('/expenses')) return 'Office & Branch Expenses';
     if (pathname.startsWith('/reports')) return 'Reports & Analytics';
+    if (pathname.startsWith('/staff-performance')) return 'Staff Performance';
     if (pathname.startsWith('/permissions')) return 'Super Admin Permission Panel';
     if (pathname.startsWith('/students/')) return 'Student Admission File (360°)';
     if (pathname.startsWith('/students')) return 'Education Students';
@@ -103,12 +105,14 @@ export function Header() {
           </div>
         )}
 
-        <Link href="/leads/new">
-          <Button size="sm" variant="accent" className="hidden sm:inline-flex">
-            <Plus className="h-4 w-4 mr-1.5" />
-            Add Lead
-          </Button>
-        </Link>
+        {hasFeature('leads') && (
+          <Link href="/leads/new">
+            <Button size="sm" variant="accent" className="hidden sm:inline-flex">
+              <Plus className="h-4 w-4 mr-1.5" />
+              Add Lead
+            </Button>
+          </Link>
+        )}
 
         {user && (
           <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
@@ -187,37 +191,56 @@ export function Header() {
             >
               Dashboard
             </Link>
-            <Link
-              href="/leads"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
-            >
-              Leads
-            </Link>
-            <div className="pt-1 pb-0.5 px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Students
-            </div>
-            <Link
-              href="/students"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
-            >
-              Education Students
-            </Link>
-            <Link
-              href="/job-candidates"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
-            >
-              Job Candidates
-            </Link>
-            <Link
-              href="/companies"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
-            >
-              Companies
-            </Link>
+            {hasFeature('leads') && (
+              <Link
+                href="/leads"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+              >
+                Leads
+              </Link>
+            )}
+            {(hasFeature('students') || hasFeature('document_tracking') || hasFeature('job_candidates')) && (
+              <div className="pt-1 pb-0.5 px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                Students
+              </div>
+            )}
+            {hasFeature('students') && (
+              <Link
+                href="/students"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+              >
+                Education Students
+              </Link>
+            )}
+            {hasFeature('document_tracking') && (
+              <Link
+                href="/document-tracking"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+              >
+                Document Tracking
+              </Link>
+            )}
+            {hasFeature('job_candidates') && (
+              <Link
+                href="/job-candidates"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+              >
+                Job Candidates
+              </Link>
+            )}
+            {hasFeature('companies') && (
+              <Link
+                href="/companies"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+              >
+                Companies
+              </Link>
+            )}
             <Link
               href="/settings"
               onClick={() => setMobileMenuOpen(false)}

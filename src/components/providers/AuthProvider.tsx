@@ -1,10 +1,11 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { authApi } from '@/features/auth/api/auth.api';
 import { LoginDto, Role, SafeUser, SectorType } from '@/features/auth/types/auth.types';
 import { tokenStorage } from '@/lib/auth/token';
+import { FeatureKey, hasFeatureAccess } from '@/lib/constants/features';
 
 interface AuthContextType {
   user: SafeUser | null;
@@ -16,6 +17,7 @@ interface AuthContextType {
   isManager: boolean;
   isPrivileged: boolean; // SUPER_ADMIN, ADMIN or MANAGER
   canAccessGroupChat: boolean;
+  hasFeature: (feature: FeatureKey) => boolean;
   activeSector: SectorType;
   canSwitchSector: boolean;
   setActiveSector: (sector: SectorType) => void;
@@ -73,7 +75,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const fetchProfile = async (): Promise<SafeUser | null> => {
+  const lastSyncRef = useRef<number>(0);
+
+  const fetchProfile = useCallback(async (): Promise<SafeUser | null> => {
     const token = tokenStorage.get();
     if (!token) {
       setUser(null);
@@ -83,6 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const profile = await authApi.getProfile();
+      lastSyncRef.current = Date.now();
       setUser(profile);
       syncActiveSector(profile);
       return profile;
@@ -93,11 +98,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchProfile();
-  }, []);
+  }, [fetchProfile]);
+
+  useEffect(() => {
+    const handleFocus = () => {
+      if (!tokenStorage.get()) return;
+      if (Date.now() - lastSyncRef.current < 15000) return;
+      void fetchProfile();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [fetchProfile]);
 
   const login = async (dto: LoginDto, chosenSector?: SectorType): Promise<SafeUser> => {
     const result = await authApi.login(dto);
@@ -118,7 +133,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = role === 'ADMIN' || isSuperAdmin;
   const isManager = role === 'MANAGER';
   const isPrivileged = isSuperAdmin || isAdmin || isManager;
-  const canAccessGroupChat = isSuperAdmin || !!user?.canAccessGroupChat;
+  const hasFeature = useCallback(
+    (feature: FeatureKey) => hasFeatureAccess(user, feature),
+    [user],
+  );
+  const canAccessGroupChat = hasFeature('group_chat');
 
   const allowedSectors = user?.allowedSectors || ['EDUCATION'];
   const canSwitchSector =
@@ -138,6 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isManager,
         isPrivileged,
         canAccessGroupChat,
+        hasFeature,
         activeSector,
         canSwitchSector,
         setActiveSector,

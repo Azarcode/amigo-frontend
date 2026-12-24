@@ -12,7 +12,6 @@ import {
   FileText,
   IndianRupee,
   Phone,
-  Printer,
   RefreshCw,
   ShieldCheck,
   Trash2,
@@ -39,7 +38,6 @@ import { UpdateStatusModal } from '@/features/students/components/UpdateStatusMo
 import { EntityRemindersCard } from '@/features/education/components/EntityRemindersCard';
 import { useDeleteStudent, useReassignStudentAdmins, useStudent } from '@/features/students/hooks/useStudents';
 import { getErrorMessage } from '@/lib/api/errors';
-import { formatDate } from '@/lib/utils';
 
 export default function StudentDetailPage() {
   const params = useParams<{ id: string }>();
@@ -104,202 +102,9 @@ export default function StudentDetailPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      {/* ======================================================== */}
-      {/* DEDICATED PRINT DOSSIER: CLEAN TABLE STRUCTURE          */}
-      {/* ======================================================== */}
-      <div className="print-only print-student-dossier space-y-4">
-        {/* Document Header */}
-        <div className="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-start">
-          <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">
-              AMIGOS OVERSEAS EDUCATION CRM
-            </h1>
-            <p className="text-xs uppercase font-bold text-slate-600 tracking-wider">
-              Student Admission File & Comprehensive Academic Dossier
-            </p>
-          </div>
-          <div className="text-right text-xs text-slate-600">
-            <p className="font-semibold">
-              Printed: {new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            </p>
-            <p className="text-[11px] text-slate-500 font-semibold">Stage: {student.admissionStatus}</p>
-          </div>
-        </div>
-
-        {/* 1. Personal & Contact Information Table */}
-        <div className="overflow-hidden border border-slate-300 rounded">
-          <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-300 font-bold text-xs uppercase tracking-wider text-slate-800">
-            1. Personal & Contact Information
-          </div>
-          <table className="w-full text-xs border-collapse">
-            <tbody>
-              <tr className="border-b border-slate-200">
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Student Name</td>
-                <td className="w-1/4 font-bold text-slate-900 p-2 border-r border-slate-200">{student.name}</td>
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Gender</td>
-                <td className="w-1/4 p-2 text-slate-800">{student.gender || '—'}</td>
-              </tr>
-              <tr className="border-b border-slate-200">
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Primary Phone</td>
-                <td className="p-2 font-medium text-slate-900 border-r border-slate-200">{student.phone}</td>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Alternate Phone</td>
-                <td className="p-2 text-slate-800">{student.alternatePhone || '—'}</td>
-              </tr>
-              <tr className="border-b border-slate-200">
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Email Address</td>
-                <td className="p-2 text-slate-800 border-r border-slate-200">{student.email || '—'}</td>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Date of Birth</td>
-                <td className="p-2 text-slate-800">{student.dob ? formatDate(student.dob) : '—'}</td>
-              </tr>
-              <tr>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">City / Place</td>
-                <td className="p-2 text-slate-800 border-r border-slate-200">{student.studentPlace || '—'}</td>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Residential Address</td>
-                <td className="p-2 text-slate-800">{student.address || '—'}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* 2. Academic Program & Preferences Table */}
-        <div className="overflow-hidden border border-slate-300 rounded">
-          <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-300 font-bold text-xs uppercase tracking-wider text-slate-800">
-            2. Academic Preferences & Enrollment Lifecycle
-          </div>
-          <table className="w-full text-xs border-collapse">
-            <tbody>
-              <tr className="border-b border-slate-200">
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Selected Course</td>
-                <td className="w-1/4 font-bold text-slate-900 p-2 border-r border-slate-200">{student.courseSelected || '—'}</td>
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Preferred College / Univ</td>
-                <td className="w-1/4 p-2 text-slate-800">{student.collegePreferred || '—'}</td>
-              </tr>
-              <tr className="border-b border-slate-200">
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Highest Qualification</td>
-                <td className="p-2 text-slate-800 border-r border-slate-200">{student.educationalQualification || '—'}</td>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Study Mode</td>
-                <td className="p-2 text-slate-800">{student.studyMode || '—'}</td>
-              </tr>
-              <tr>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Enrollment Date</td>
-                <td className="p-2 text-slate-800 border-r border-slate-200">{formatDate(student.admissionDate)}</td>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Current Admission Stage</td>
-                <td className="p-2 font-bold text-indigo-900">{student.admissionStatus}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* 3. Parent / Guardian & CRM Allocations */}
-        <div className="overflow-hidden border border-slate-300 rounded">
-          <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-300 font-bold text-xs uppercase tracking-wider text-slate-800">
-            3. Parent / Guardian & Staff Allocation
-          </div>
-          <table className="w-full text-xs border-collapse">
-            <tbody>
-              <tr className="border-b border-slate-200">
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Father&apos;s Name</td>
-                <td className="w-1/4 p-2 text-slate-800 border-r border-slate-200">{student.fatherName || '—'}</td>
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Mother&apos;s Name</td>
-                <td className="w-1/4 p-2 text-slate-800">{student.motherName || '—'}</td>
-              </tr>
-              <tr className="border-b border-slate-200">
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Parent Phone</td>
-                <td className="p-2 text-slate-800 border-r border-slate-200">{student.parentPhone || '—'}</td>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Assigned Counselor</td>
-                <td className="p-2 font-medium text-slate-900">{student.assignedAgent?.name || 'Unassigned'}</td>
-              </tr>
-              <tr>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Supervising Admins</td>
-                <td colSpan={3} className="p-2 text-slate-800">
-                  {student.assignedAdmins && student.assignedAdmins.length > 0
-                    ? student.assignedAdmins.map((a) => a.name).join(', ')
-                    : 'None assigned'}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* 4. Tuition Fees & Financial Summary */}
-        <div className="overflow-hidden border border-slate-300 rounded">
-          <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-300 font-bold text-xs uppercase tracking-wider text-slate-800">
-            4. Tuition Fees & Financial Overview
-          </div>
-          <table className="w-full text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-left">
-                <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">Total Course Fee</th>
-                <th className="p-2 border-r border-slate-200 font-semibold text-emerald-800">Total Fee Paid</th>
-                <th className="p-2 border-r border-slate-200 font-semibold text-rose-800">Balance Due</th>
-                <th className="p-2 font-semibold text-slate-700">Payment Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="p-2 font-bold text-slate-900 border-r border-slate-200">₹{student.totalFee.toLocaleString('en-IN')}</td>
-                <td className="p-2 font-bold text-emerald-700 border-r border-slate-200">₹{student.feePaid.toLocaleString('en-IN')}</td>
-                <td className="p-2 font-bold text-rose-700 border-r border-slate-200">₹{student.feeBalance.toLocaleString('en-IN')}</td>
-                <td className="p-2 font-semibold text-slate-800">{student.feeStatus}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* 5. Payment Transaction Ledger Table (if any) */}
-        {student.payments && student.payments.length > 0 && (
-          <div className="overflow-hidden border border-slate-300 rounded">
-            <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-300 font-bold text-xs uppercase tracking-wider text-slate-800">
-              5. Payment Transactions Ledger
-            </div>
-            <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-left">
-                  <th className="p-2 border-r border-slate-200 w-12 font-semibold text-slate-600"># S.No</th>
-                  <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">Date</th>
-                  <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">Amount (INR)</th>
-                  <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">Payment Method</th>
-                  <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">Transaction Reference</th>
-                  <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">Recorded By</th>
-                  <th className="p-2 font-semibold text-slate-700">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {student.payments.map((p, idx) => (
-                  <tr key={p.id} className="border-b border-slate-200">
-                    <td className="p-2 border-r border-slate-200 text-slate-600 font-medium">{idx + 1}</td>
-                    <td className="p-2 border-r border-slate-200">{formatDate(p.paymentDate)}</td>
-                    <td className="p-2 border-r border-slate-200 font-bold text-slate-900">₹{p.amount.toLocaleString('en-IN')}</td>
-                    <td className="p-2 border-r border-slate-200">{p.paymentMethod}</td>
-                    <td className="p-2 border-r border-slate-200 font-mono text-[11px]">{p.paymentReference || '—'}</td>
-                    <td className="p-2 border-r border-slate-200">{p.recordedBy?.name || 'System'}</td>
-                    <td className="p-2 font-medium">{p.paymentStatus}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* 6. Remarks and Special Instructions */}
-        {student.remarks && (
-          <div className="overflow-hidden border border-slate-300 rounded">
-            <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-300 font-bold text-xs uppercase tracking-wider text-slate-800">
-              6. Counselor Remarks & Special Notes
-            </div>
-            <div className="p-3 text-xs text-slate-800 bg-white leading-relaxed whitespace-pre-wrap">
-              {student.remarks}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ======================================================== */}
-      {/* INTERACTIVE DASHBOARD VIEW (HIDDEN ON PRINT)             */}
-      {/* ======================================================== */}
-      <div className="no-print space-y-6">
+      <div className="space-y-6">
         {/* Top Back Navigation & Quick Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <Link
             href="/students"
             className="inline-flex items-center text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors"
@@ -309,17 +114,6 @@ export default function StudentDetailPage() {
           </Link>
 
           <div className="flex items-center gap-2.5 flex-wrap">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => window.print()}
-              className="text-sm font-medium h-10 px-4 rounded-xl cursor-pointer"
-              title="Print Student Dossier / Save as PDF"
-            >
-              <Printer className="h-4 w-4 mr-1.5 text-slate-600" />
-              Print / PDF
-            </Button>
 
             {isPrivileged && (
               <Button
@@ -378,7 +172,7 @@ export default function StudentDetailPage() {
         </div>
 
         {/* Main Profile Header Banner */}
-        <Card className="border border-slate-200/80 shadow-sm">
+        <Card className="no-print border border-slate-200/80 shadow-sm">
           <CardContent className="p-6 sm:p-7">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5">
@@ -491,16 +285,18 @@ export default function StudentDetailPage() {
         </Card>
 
         {/* Student Deadline Reminders */}
-        <EntityRemindersCard
-          studentId={student.id}
-          entityName={student.name}
-          sector="EDUCATION"
-          defaultAssignedToId={student.assignedAgentId}
-          defaultTaskType="DOCUMENT_SUBMISSION"
-        />
+        <div className="no-print">
+          <EntityRemindersCard
+            studentId={student.id}
+            entityName={student.name}
+            sector="EDUCATION"
+            defaultAssignedToId={student.assignedAgentId}
+            defaultTaskType="DOCUMENT_SUBMISSION"
+          />
+        </div>
 
         {/* Horizontal Tabs Navigation */}
-        <div className="flex border-b border-slate-200 bg-white px-3 rounded-2xl shadow-sm overflow-x-auto gap-1">
+        <div className="no-print flex border-b border-slate-200 bg-white px-3 rounded-2xl shadow-sm overflow-x-auto gap-1">
           <button
             onClick={() => setActiveTab('basic')}
             className={`flex items-center gap-2 py-3.5 px-4 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
@@ -563,7 +359,7 @@ export default function StudentDetailPage() {
         </div>
 
         {/* Tab Panels */}
-        <div>
+        <div className={activeTab === 'fees' ? '' : 'no-print'}>
           {activeTab === 'basic' && <BasicDetailsTab student={student} />}
           {activeTab === 'documents' && (
             <DocumentsTab
@@ -616,6 +412,7 @@ export default function StudentDetailPage() {
           studentId={student.id}
           totalFee={student.totalFee}
           remainingBalance={student.feeBalance}
+          existingPayments={student.payments || []}
         />
       )}
 

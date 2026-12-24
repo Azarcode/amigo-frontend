@@ -26,6 +26,7 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
+import { AllowedFeaturesDropdown } from '@/components/common/AllowedFeaturesDropdown';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Card';
@@ -39,13 +40,20 @@ import { Role, SafeUser, SectorType } from '@/features/auth/types/auth.types';
 import { UserRoleBadge } from '@/features/users/components/UserRoleBadge';
 import { getErrorMessage } from '@/lib/api/errors';
 import {
+  CRM_FEATURE_KEYS,
+  FeatureKey,
+  buildMenuPermissionsPayload,
+  extractSelectedFeatureKeys,
+  hasConfiguredFeaturePermissions,
+} from '@/lib/constants/features';
+import {
   CRM_BRANCHES,
   HEAD_OFFICE_BRANCH,
   normalizeBranchList,
 } from '@/lib/constants/branches';
 
 export default function PermissionsManagementPage() {
-  const { user: currentUser, isSuperAdmin } = useAuth();
+  const { user: currentUser, isSuperAdmin, refreshProfile } = useAuth();
   const toast = useToast();
 
   const [search, setSearch] = useState('');
@@ -59,6 +67,7 @@ export default function PermissionsManagementPage() {
   const [jobsSector, setJobsSector] = useState(false);
   const [canAccessGroupChat, setCanAccessGroupChat] = useState(false);
   const [selectedBranches, setSelectedBranches] = useState<string[]>([HEAD_OFFICE_BRANCH]);
+  const [selectedFeatures, setSelectedFeatures] = useState<FeatureKey[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Create Admin / User modal state
@@ -75,6 +84,7 @@ export default function PermissionsManagementPage() {
   const [newJobsSector, setNewJobsSector] = useState(false);
   const [newCanAccessGroupChat, setNewCanAccessGroupChat] = useState(false);
   const [newSelectedBranches, setNewSelectedBranches] = useState<string[]>([HEAD_OFFICE_BRANCH]);
+  const [newSelectedFeatures, setNewSelectedFeatures] = useState<FeatureKey[]>([]);
 
   const createUserMutation = useCreateUser();
 
@@ -115,6 +125,7 @@ export default function PermissionsManagementPage() {
     setSelectedBranches(
       normalized.length > 0 ? normalized : [HEAD_OFFICE_BRANCH],
     );
+    setSelectedFeatures(extractSelectedFeatureKeys(user));
   };
 
   const handleToggleBranch = (branch: string) => {
@@ -145,10 +156,19 @@ export default function PermissionsManagementPage() {
       await educationApi.updateUserPermissions(editingUser.id, {
         role: selectedRole,
         allowedSectors,
-        canAccessGroupChat,
+        canAccessGroupChat:
+          selectedRole === 'SUPER_ADMIN'
+            ? true
+            : selectedFeatures.includes('group_chat'),
         allowedBranches: selectedBranches,
+        ...(selectedRole !== 'SUPER_ADMIN'
+          ? { menuPermissions: buildMenuPermissionsPayload(selectedFeatures) }
+          : {}),
       });
 
+      if (editingUser.id === currentUser?.id) {
+        await refreshProfile();
+      }
       toast.success(`Permissions updated for ${editingUser.name}`);
       setEditingUser(null);
       refetch();
@@ -172,6 +192,7 @@ export default function PermissionsManagementPage() {
     setNewJobsSector(false);
     setNewCanAccessGroupChat(false);
     setNewSelectedBranches([HEAD_OFFICE_BRANCH]);
+    setNewSelectedFeatures([]);
     setIsCreateModalOpen(true);
   };
 
@@ -217,8 +238,14 @@ export default function PermissionsManagementPage() {
         role: newRole,
         status: 'ACTIVE',
         allowedSectors,
-        canAccessGroupChat: newCanAccessGroupChat,
+        canAccessGroupChat:
+          newRole === 'SUPER_ADMIN'
+            ? true
+            : newSelectedFeatures.includes('group_chat'),
         allowedBranches: newSelectedBranches,
+        ...(newRole !== 'SUPER_ADMIN'
+          ? { menuPermissions: buildMenuPermissionsPayload(newSelectedFeatures) }
+          : {}),
       });
 
       toast.success(`Admin account created for ${created.name} (${created.role})`);
@@ -312,6 +339,7 @@ export default function PermissionsManagementPage() {
                 <th className="py-2.5 px-3">User</th>
                 <th className="py-2.5 px-3">Role</th>
                 <th className="py-2.5 px-3">Permitted Sectors</th>
+                <th className="py-2.5 px-3">Allowed Features</th>
                 <th className="py-2.5 px-3">Group Chat</th>
                 <th className="py-2.5 px-3">Branches</th>
                 <th className="py-2.5 px-3 text-right">Configure</th>
@@ -320,13 +348,13 @@ export default function PermissionsManagementPage() {
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center">
+                  <td colSpan={8} className="py-10 text-center">
                     <LoadingSpinner />
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400 text-xs">
+                  <td colSpan={8} className="py-10 text-center text-slate-400 text-xs">
                     No users matching criteria.
                   </td>
                 </tr>
@@ -334,6 +362,10 @@ export default function PermissionsManagementPage() {
                 users.map((u, idx) => {
                   const serialNum = (page - 1) * 25 + (idx + 1);
                   const sectors = u.allowedSectors || ['EDUCATION'];
+                  const hasConfiguredFeatures = hasConfiguredFeaturePermissions(u.menuPermissions);
+                  const allowedFeatureCount = CRM_FEATURE_KEYS.filter((k) =>
+                    Boolean(u.menuPermissions?.[k]),
+                  ).length;
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-2.5 px-3 font-semibold text-slate-400">
@@ -361,6 +393,21 @@ export default function PermissionsManagementPage() {
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        {u.role === 'SUPER_ADMIN' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold">
+                            Unrestricted
+                          </span>
+                        ) : !hasConfiguredFeatures ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                            Default (All)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-semibold">
+                            {allowedFeatureCount} / {CRM_FEATURE_KEYS.length} features
+                          </span>
+                        )}
                       </td>
                       <td className="py-2.5 px-3">
                         {u.role === 'SUPER_ADMIN' || u.canAccessGroupChat ? (
@@ -527,12 +574,37 @@ export default function PermissionsManagementPage() {
                     type="checkbox"
                     checked={selectedRole === 'SUPER_ADMIN' ? true : canAccessGroupChat}
                     disabled={selectedRole === 'SUPER_ADMIN'}
-                    onChange={(e) => setCanAccessGroupChat(e.target.checked)}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setCanAccessGroupChat(next);
+                      setSelectedFeatures((prev) =>
+                        next
+                          ? prev.includes('group_chat')
+                            ? prev
+                            : [...prev, 'group_chat']
+                          : prev.filter((k) => k !== 'group_chat'),
+                      );
+                    }}
                     className="h-4 w-4 rounded text-rose-600 focus:ring-rose-500 border-slate-300"
                   />
                 </label>
               </div>
             </div>
+
+            {/* Allowed Features */}
+            {selectedRole === 'SUPER_ADMIN' ? (
+              <div className="p-2.5 rounded-xl border border-rose-200 bg-rose-50/50 text-xs text-rose-800 font-medium">
+                Super Admin accounts have unrestricted access to all CRM features.
+              </div>
+            ) : (
+              <AllowedFeaturesDropdown
+                selectedFeatures={selectedFeatures}
+                onChange={(next) => {
+                  setSelectedFeatures(next);
+                  setCanAccessGroupChat(next.includes('group_chat'));
+                }}
+              />
+            )}
 
             {/* 4. Branch Allocations */}
             <div>
@@ -785,12 +857,37 @@ export default function PermissionsManagementPage() {
                   type="checkbox"
                   checked={newRole === 'SUPER_ADMIN' ? true : newCanAccessGroupChat}
                   disabled={newRole === 'SUPER_ADMIN'}
-                  onChange={(e) => setNewCanAccessGroupChat(e.target.checked)}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setNewCanAccessGroupChat(next);
+                    setNewSelectedFeatures((prev) =>
+                      next
+                        ? prev.includes('group_chat')
+                          ? prev
+                          : [...prev, 'group_chat']
+                        : prev.filter((k) => k !== 'group_chat'),
+                    );
+                  }}
                   className="h-4 w-4 rounded text-rose-600 focus:ring-rose-500 border-slate-300"
                 />
               </label>
             </div>
           </div>
+
+          {/* Allowed Features */}
+          {newRole === 'SUPER_ADMIN' ? (
+            <div className="p-2.5 rounded-xl border border-rose-200 bg-rose-50/50 text-xs text-rose-800 font-medium">
+              Super Admin accounts have unrestricted access to all CRM features.
+            </div>
+          ) : (
+            <AllowedFeaturesDropdown
+              selectedFeatures={newSelectedFeatures}
+              onChange={(next) => {
+                setNewSelectedFeatures(next);
+                setNewCanAccessGroupChat(next.includes('group_chat'));
+              }}
+            />
+          )}
 
           {/* 5. Branch Allocations */}
           <div>

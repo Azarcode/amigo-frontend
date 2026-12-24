@@ -208,30 +208,259 @@ export function useDeleteAgentPayment() {
   });
 }
 
-// Couriers
-export function useCouriers(params?: Record<string, any>) {
+// Batch-Based Document Tracking
+export function useDocumentBatches(params?: Record<string, any>) {
   return useQuery({
-    queryKey: ['education', 'couriers', params],
-    queryFn: () => educationApi.getCouriers(params),
+    queryKey: ['education', 'document-batches', params],
+    queryFn: () => educationApi.getDocumentBatches(params),
   });
 }
 
-export function useDeleteCourier() {
+export function useDocumentBatch(batchId?: string | null) {
+  return useQuery({
+    queryKey: ['education', 'document-batches', 'detail', batchId],
+    queryFn: () => educationApi.getDocumentBatchById(batchId!),
+    enabled: !!batchId,
+  });
+}
+
+export function useBatchStudentSearch(q: string, batchId?: string) {
+  return useQuery({
+    queryKey: ['education', 'document-batches', 'student-search', batchId, q],
+    queryFn: () => educationApi.searchStudentsForBatch(q, batchId),
+  });
+}
+
+export function useCreateDocumentBatch() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => educationApi.deleteCourier(id),
+    mutationFn: (data: { batchName: string; sendingBranch: string; remarks?: string }) =>
+      educationApi.createDocumentBatch(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['education', 'couriers'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+    },
+  });
+}
+
+export function useUpdateDocumentBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: { batchName?: string; sendingBranch?: string; remarks?: string };
+    }) => educationApi.updateDocumentBatch(id, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.id],
+      });
+    },
+  });
+}
+
+export function useDeleteDocumentBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => educationApi.deleteDocumentBatch(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+    },
+  });
+}
+
+export function useAddStudentsToBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      batchId,
+      studentIds,
+      dispatchGroupId,
+    }: {
+      batchId: string;
+      studentIds: string[];
+      dispatchGroupId?: string;
+    }) => educationApi.addStudentsToBatch(batchId, { studentIds, dispatchGroupId }),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'student-search', variables.batchId],
+      });
+    },
+  });
+}
+
+export function useUpdateBatchStudentDocuments() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      batchId,
+      batchStudentId,
+      data,
+    }: {
+      batchId: string;
+      batchStudentId: string;
+      data: {
+        selectedDocuments?: string[];
+        otherDocuments?: string;
+        remarks?: string;
+        dispatchGroupId?: string;
+      };
+    }) => educationApi.updateBatchStudentDocuments(batchId, batchStudentId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+    },
+  });
+}
+
+export function useRemoveStudentFromBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ batchId, batchStudentId }: { batchId: string; batchStudentId: string }) =>
+      educationApi.removeStudentFromBatch(batchId, batchStudentId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'student-search', variables.batchId],
+      });
+    },
+  });
+}
+
+export function useCreateDispatchGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ batchId, data }: { batchId: string; data: any }) =>
+      educationApi.createDispatchGroup(batchId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+    },
+  });
+}
+
+export function useUpdateDispatchGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      batchId,
+      groupId,
+      data,
+    }: {
+      batchId: string;
+      groupId: string;
+      data: any;
+    }) => educationApi.updateDispatchGroup(batchId, groupId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+      queryClient.invalidateQueries({ queryKey: ['education', 'notifications'] });
+    },
+  });
+}
+
+export function useUpdateDispatchGroupStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      batchId,
+      groupId,
+      data,
+    }: {
+      batchId: string;
+      groupId: string;
+      data: any;
+    }) => educationApi.updateDispatchGroupStatus(batchId, groupId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+      queryClient.invalidateQueries({ queryKey: ['education', 'notifications'] });
+    },
+  });
+}
+
+export function useDeleteDispatchGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ batchId, groupId }: { batchId: string; groupId: string }) =>
+      educationApi.deleteDispatchGroup(batchId, groupId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+    },
+  });
+}
+
+export function useUploadBatchFile() {
+  return useMutation({
+    mutationFn: ({ batchId, file }: { batchId: string; file: File }) =>
+      educationApi.uploadBatchFile(batchId, file),
+  });
+}
+
+export function useCreateBatchMovement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ batchId, data }: { batchId: string; data: any }) =>
+      educationApi.createBatchMovement(batchId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+      queryClient.invalidateQueries({ queryKey: ['education', 'notifications'] });
+    },
+  });
+}
+
+export function useUpdateBatchMovement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      batchId,
+      movementId,
+      data,
+    }: {
+      batchId: string;
+      movementId: string;
+      data: any;
+    }) => educationApi.updateBatchMovement(batchId, movementId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['education', 'document-batches'] });
+      queryClient.invalidateQueries({
+        queryKey: ['education', 'document-batches', 'detail', variables.batchId],
+      });
+      queryClient.invalidateQueries({ queryKey: ['education', 'notifications'] });
     },
   });
 }
 
 // Notifications & Deadline Reminders
-export function useNotifications(params?: Record<string, any>) {
+export function useNotifications(params?: Record<string, any>, enabled = true) {
   return useQuery({
     queryKey: ['education', 'notifications', params],
     queryFn: () => educationApi.getNotifications(params),
-    refetchInterval: 60000,
+    refetchInterval: enabled ? 60000 : false,
+    enabled,
   });
 }
 

@@ -8,6 +8,7 @@ import {
   QueryStudentsParams,
   ReassignAgentDto,
   ReassignStudentAdminsDto,
+  RecordBatchPaymentDto,
   RecordPaymentDto,
   Student,
   StudentActivity,
@@ -100,6 +101,11 @@ export const studentsApi = {
 
   async recordPayment(id: string, dto: RecordPaymentDto): Promise<StudentPayment> {
     const response = await apiClient.post<StudentPayment>(`/students/${id}/payments`, dto);
+    return response.data;
+  },
+
+  async recordPaymentsBatch(id: string, dto: RecordBatchPaymentDto): Promise<StudentPayment[]> {
+    const response = await apiClient.post<StudentPayment[]>(`/students/${id}/payments/batch`, dto);
     return response.data;
   },
 

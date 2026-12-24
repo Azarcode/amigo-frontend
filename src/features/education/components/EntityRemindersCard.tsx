@@ -16,6 +16,7 @@ import { Button } from '@/components/common/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { useToast } from '@/components/common/Toast';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { getErrorMessage } from '@/lib/api/errors';
 import { formatDateTime } from '@/lib/utils';
 import {
@@ -50,6 +51,8 @@ export function EntityRemindersCard({
   defaultTaskType = 'FOLLOW_UP',
 }: EntityRemindersCardProps) {
   const toast = useToast();
+  const { hasFeature } = useAuth();
+  const canAccessNotifications = hasFeature('notifications');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<NotificationReminderItem | null>(
     null,
@@ -57,9 +60,13 @@ export function EntityRemindersCard({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const queryParams = leadId ? { leadId } : studentId ? { studentId } : undefined;
-  const { data, isLoading } = useNotifications(queryParams);
+  const { data, isLoading } = useNotifications(queryParams, canAccessNotifications);
   const completeMutation = useCompleteNotification();
   const reopenMutation = useReopenNotification();
+
+  if (!canAccessNotifications) {
+    return null;
+  }
 
   const items: NotificationReminderItem[] = Array.isArray(data) ? data : [];
 

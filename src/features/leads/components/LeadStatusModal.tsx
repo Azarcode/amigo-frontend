@@ -4,7 +4,6 @@ import React, { useMemo, useState } from 'react';
 import { Bell, CalendarClock } from 'lucide-react';
 import { Alert } from '@/components/common/Alert';
 import { Button } from '@/components/common/Button';
-import { DatePicker } from '@/components/common/DatePicker';
 import { Modal } from '@/components/common/Modal';
 import { Select } from '@/components/common/Select';
 import { Textarea } from '@/components/common/Textarea';
@@ -15,7 +14,7 @@ import {
   computeClientReminderTriggerDate,
 } from '@/features/education/utils/reminderUtils';
 import { getErrorMessage } from '@/lib/api/errors';
-import { formatDateForInput, formatDateTime } from '@/lib/utils';
+import { formatDateTime, formatDateTimeForInput } from '@/lib/utils';
 import { useUpdateLeadStatus } from '../hooks/useLeads';
 import { Lead, LeadStatus } from '../types/lead.types';
 import { LeadStatusBadge } from './LeadStatusBadge';
@@ -47,7 +46,7 @@ export function LeadStatusModal({
       setLeadStatus(lead.leadStatus);
       setRemarks(lead.remarks || '');
       setFeedback(lead.feedback || '');
-      setNextFollowUp(formatDateForInput(lead.nextFollowUp));
+      setNextFollowUp(formatDateTimeForInput(lead.nextFollowUp));
       setReminderPreset('1_DAY');
       setCustomReminderInput('');
       setErrorMsg(null);
@@ -126,21 +125,35 @@ export function LeadStatusModal({
           onChange={(e) => setLeadStatus(e.target.value as LeadStatus)}
           options={[
             { label: 'New — Fresh inquiry, uncontacted', value: 'NEW' },
+            { label: 'Contacted — Initial call/message completed', value: 'CONTACTED' },
+            { label: 'Counselling Done — Academic session completed', value: 'COUNSELLING_DONE' },
+            { label: 'Parent Contacted — Discussed with parent/guardian', value: 'PARENT_CONTACTED' },
+            { label: 'Interested — Actively considering options', value: 'INTERESTED' },
+            { label: 'College Visit Planned — Campus visit scheduled', value: 'COLLEGE_VISIT_PLANNED' },
+            { label: 'Application Started — Form initiated', value: 'APPLICATION_STARTED' },
+            { label: 'Admission Processing — Verification/documents underway', value: 'ADMISSION_PROCESSING' },
+            { label: 'Admission Confirmed — Seat confirmed', value: 'ADMISSION_CONFIRMED' },
+            { label: 'Not Interested — Declined admission', value: 'NOT_INTERESTED' },
+            { label: 'Lost — Dropped out / not eligible', value: 'LOST' },
             { label: 'Hot — High interest, ready to enroll', value: 'HOT' },
             { label: 'Warm — Interested, evaluating options', value: 'WARM' },
             { label: 'Cold — Low interest or postponed', value: 'COLD' },
-            { label: 'Contacted — Initial call/message completed', value: 'CONTACTED' },
             { label: 'Follow Up — Scheduled next contact', value: 'FOLLOW_UP' },
             { label: 'Converted — Transitioned to student', value: 'CONVERTED' },
-            { label: 'Lost — Dropped out / not eligible', value: 'LOST' },
           ]}
         />
 
-        <DatePicker
-          label="Follow-Up Deadline / Due Date (Optional)"
-          value={nextFollowUp}
-          onChange={(e) => setNextFollowUp(e.target.value)}
-        />
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Next Follow-up Date &amp; Time (Optional)
+          </label>
+          <input
+            type="datetime-local"
+            value={nextFollowUp}
+            onChange={(e) => setNextFollowUp(e.target.value)}
+            className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-rose-500 focus:outline-none"
+          />
+        </div>
 
         {nextFollowUp &&
           leadStatus !== 'CONVERTED' &&

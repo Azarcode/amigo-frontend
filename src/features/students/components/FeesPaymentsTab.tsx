@@ -7,7 +7,6 @@ import {
   CheckCircle,
   Clock,
   CreditCard,
-  Download,
   Eye,
   Filter,
   Pencil,
@@ -15,6 +14,7 @@ import {
   Printer,
   RotateCcw,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
@@ -31,7 +31,7 @@ import {
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useFeeStructures } from '@/features/education/hooks/useEducation';
-import { exportToCsv, formatDate } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
 import { DeletePaymentModal } from './DeletePaymentModal';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { PaymentProofViewerModal } from './PaymentProofViewerModal';
@@ -40,8 +40,8 @@ import { DeadlineReminderModal } from '@/features/education/components/DeadlineR
 import { PaymentParty, Student, StudentPayment } from '../types/student.types';
 import {
   PAYMENT_PARTY_BADGE_CLASS,
-  PAYMENT_PARTY_LABELS,
   PAYMENT_PARTY_OPTIONS,
+  formatPaymentPartyLabel,
   getPaymentDirectionMeta,
   normalizePaymentParty,
 } from '../utils/paymentDirection';
@@ -54,16 +54,24 @@ export interface FeesPaymentsTabProps {
   student: Student;
 }
 
+const ALL_PARTY_VALUES = PAYMENT_PARTY_OPTIONS.map((opt) => opt.value);
+
 export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
   const toast = useToast();
-  const { isSuperAdmin, isPrivileged } = useAuth();
+  const { isSuperAdmin, isPrivileged, hasFeature } = useAuth();
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState<StudentPayment | null>(null);
   const [isFeeDeadlineOpen, setIsFeeDeadlineOpen] = useState(false);
   const [paymentToDelete, setPaymentToDelete] = useState<StudentPayment | null>(null);
   const [proofKeyToView, setProofKeyToView] = useState<string | null>(null);
-  const [filterFrom, setFilterFrom] = useState<'ALL' | PaymentParty>('ALL');
-  const [filterTo, setFilterTo] = useState<'ALL' | PaymentParty>('ALL');
+
+  // Multiple selection filters for From and To
+  const [filterFroms, setFilterFroms] = useState<PaymentParty[]>([]);
+  const [filterTos, setFilterTos] = useState<PaymentParty[]>([]);
+
+  // Selectable-row Print Report state
+  const [isPrintSelectOpen, setIsPrintSelectOpen] = useState(false);
+  const [selectedPrintIds, setSelectedPrintIds] = useState<string[]>([]);
 
   const { data: feeStructures } = useFeeStructures();
   const matchedCollegeStructure = useMemo(
@@ -121,11 +129,11 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
     return allPayments.filter((p) => {
       const pFrom = normalizePaymentParty(p.paymentFrom, 'STUDENT');
       const pTo = normalizePaymentParty(p.paymentTo, 'AMIGO');
-      if (filterFrom !== 'ALL' && pFrom !== filterFrom) return false;
-      if (filterTo !== 'ALL' && pTo !== filterTo) return false;
+      if (filterFroms.length > 0 && !filterFroms.includes(pFrom)) return false;
+      if (filterTos.length > 0 && !filterTos.includes(pTo)) return false;
       return true;
     });
-  }, [allPayments, filterFrom, filterTo]);
+  }, [allPayments, filterFroms, filterTos]);
 
   const directionSummary = useMemo(() => {
     const sumBy = (pred: (from: PaymentParty, to: PaymentParty) => boolean) =>
@@ -147,60 +155,128 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
     };
   }, [allPayments, filteredPayments]);
 
-  const isFiltered = filterFrom !== 'ALL' || filterTo !== 'ALL';
+  const isFiltered = filterFroms.length > 0 || filterTos.length > 0;
+
+  const combinationSummary = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        from: PaymentParty;
+        to: PaymentParty;
+        fromLabel: string;
+        toLabel: string;
+        totalAmount: number;
+        count: number;
+      }
+    >();
+    let overallTotal = 0;
+    let overallCount = 0;
+
+    for (const p of filteredPayments) {
+      if (p.paymentStatus && p.paymentStatus !== 'PAID') continue;
+      const from = normalizePaymentParty(p.paymentFrom, 'STUDENT');
+      const to = normalizePaymentParty(p.paymentTo, 'AMIGO');
+      const fromLabel = formatPaymentPartyLabel(from, p.paymentFromName);
+      const toLabel = formatPaymentPartyLabel(to, p.paymentToName);
+      const fromKey =
+        from === 'OTHER' ? `${from}:${(p.paymentFromName || '').trim().toLowerCase()}` : from;
+      const toKey =
+        to === 'OTHER' ? `${to}:${(p.paymentToName || '').trim().toLowerCase()}` : to;
+      const amount = Number(p.amount || 0);
+      const key = `${fromKey}->${toKey}`;
+
+      const existing = map.get(key);
+      if (existing) {
+        existing.totalAmount += amount;
+        existing.count += 1;
+      } else {
+        map.set(key, {
+          key,
+          from,
+          to,
+          fromLabel,
+          toLabel,
+          totalAmount: amount,
+          count: 1,
+        });
+      }
+      overallTotal += amount;
+      overallCount += 1;
+    }
+
+    return {
+      rows: Array.from(map.values()),
+      overallTotal,
+      overallCount,
+    };
+  }, [filteredPayments]);
 
   const percentagePaid =
     effectiveTotalFee > 0
       ? Math.min(100, Math.round((effectiveTotalPaid / effectiveTotalFee) * 100))
       : 0;
 
-  const handleExportPaymentsCsv = () => {
-    if (filteredPayments.length === 0) {
-      toast.error('No payment records available for the selected filter');
+  const toggleFilterFrom = (party: PaymentParty) => {
+    setFilterFroms((prev) =>
+      prev.includes(party) ? prev.filter((item) => item !== party) : [...prev, party],
+    );
+  };
+
+  const toggleFilterTo = (party: PaymentParty) => {
+    setFilterTos((prev) =>
+      prev.includes(party) ? prev.filter((item) => item !== party) : [...prev, party],
+    );
+  };
+
+  const handleOpenPrintSelector = () => {
+    const initialIds = filteredPayments.map((p) => p.id);
+    setSelectedPrintIds(initialIds);
+    setIsPrintSelectOpen(true);
+  };
+
+  const togglePrintRow = (paymentId: string) => {
+    setSelectedPrintIds((prev) =>
+      prev.includes(paymentId)
+        ? prev.filter((id) => id !== paymentId)
+        : [...prev, paymentId],
+    );
+  };
+
+  const selectedPrintPayments = useMemo(() => {
+    const selectedSet = new Set(selectedPrintIds);
+    return filteredPayments.filter((p) => selectedSet.has(p.id));
+  }, [filteredPayments, selectedPrintIds]);
+
+  const selectedPrintSubtotal = useMemo(
+    () => selectedPrintPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0),
+    [selectedPrintPayments],
+  );
+
+  const handlePrintSelected = () => {
+    if (selectedPrintPayments.length === 0) {
+      toast.error('Please select at least one payment record to print.');
       return;
     }
-
-    const exportRows = filteredPayments.map((p, index) => {
-      const pFrom = normalizePaymentParty(p.paymentFrom, 'STUDENT');
-      const pTo = normalizePaymentParty(p.paymentTo, 'AMIGO');
-      const meta = getPaymentDirectionMeta(pFrom, pTo);
-      return {
-        'S.No': index + 1,
-        'Student Name': student.name,
-        'Payment Date': formatDate(p.paymentDate),
-        'From': PAYMENT_PARTY_LABELS[pFrom],
-        'To': PAYMENT_PARTY_LABELS[pTo],
-        'Category': meta.categoryLabel,
-        'Amount (INR)': p.amount,
-        'Payment Method': p.paymentMethod,
-        'Transaction Reference': p.paymentReference || '',
-        'Recorded By': p.recordedBy?.name || 'System',
-        'Payment Status': p.paymentStatus,
-        'Remarks': p.remarks || '',
-      };
-    });
-
-    exportToCsv(
-      `${student.name.replace(/[^a-zA-Z0-9]/g, '_')}_payments_statement_${new Date().toISOString().slice(0, 10)}`,
-      exportRows,
-    );
-    toast.success('Payment statement exported to CSV');
+    window.print();
   };
 
   return (
     <div className="space-y-4">
-      {/* Official Print Statement Header */}
-      <div className="print-only mb-6 border-b-2 border-slate-900 pb-4">
-        <div className="flex justify-between items-start">
+      {/* Clean Print-Only Fee & Selected Payment Report */}
+      <div className="print-only space-y-4">
+        <div className="border-b-2 border-slate-900 pb-3 flex justify-between items-start">
           <div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">AMIGOS CRM</h1>
-            <p className="text-xs uppercase font-bold text-slate-600 tracking-wider">
-              Student Tuition Fee Ledger &amp; Official Payment Statement
+            <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">
+              AMIGO CRM — Fee &amp; Payment Report
+            </h1>
+            <p className="text-xs text-slate-600 font-semibold mt-0.5">
+              Official Student Fee Payment Statement
             </p>
           </div>
           <div className="text-right text-xs text-slate-600">
             <p className="font-semibold">
-              Date:{' '}
+              Printed:{' '}
               {new Date().toLocaleDateString('en-IN', {
                 year: 'numeric',
                 month: 'short',
@@ -209,45 +285,135 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                 minute: '2-digit',
               })}
             </p>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Admission Status: {student.admissionStatus}
+            <p className="text-[11px] text-slate-500">
+              Selected Records: {selectedPrintPayments.length}
             </p>
-            {isFiltered && (
-              <p className="text-[11px] text-slate-600 font-semibold">
-                Filter: {filterFrom === 'ALL' ? 'Any From' : PAYMENT_PARTY_LABELS[filterFrom]} →{' '}
-                {filterTo === 'ALL' ? 'Any To' : PAYMENT_PARTY_LABELS[filterTo]}
-              </p>
-            )}
           </div>
         </div>
-        <div className="mt-3 pt-2.5 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div>
-            <span className="text-slate-500">Student Name:</span>{' '}
-            <strong className="text-slate-900 block">{student.name}</strong>
-          </div>
-          <div>
-            <span className="text-slate-500">Course Selected:</span>{' '}
-            <strong className="text-slate-900 block">
-              {student.courseSelected || 'Not Selected'}
-            </strong>
-          </div>
-          <div>
-            <span className="text-slate-500">Total Fee:</span>{' '}
-            <strong className="text-slate-900 block">
-              ₹{effectiveTotalFee.toLocaleString('en-IN')}
-            </strong>
-          </div>
-          <div>
-            <span className="text-slate-500">Balance Due:</span>{' '}
-            <strong className="text-rose-600 block">
-              ₹{effectiveBalanceDue.toLocaleString('en-IN')}
-            </strong>
-          </div>
+
+        {/* Student & Fee Details */}
+        <div className="border border-slate-300 rounded overflow-hidden">
+          <table className="w-full text-xs border-collapse">
+            <tbody>
+              <tr className="border-b border-slate-200">
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50 p-2 border-r border-slate-200">
+                  Student Name
+                </td>
+                <td className="w-1/4 font-bold text-slate-900 p-2 border-r border-slate-200">
+                  {student.name}
+                </td>
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50 p-2 border-r border-slate-200">
+                  Student ID
+                </td>
+                <td className="w-1/4 font-mono font-bold text-slate-900 p-2">
+                  {student.studentId}
+                </td>
+              </tr>
+              <tr className="border-b border-slate-200">
+                <td className="font-semibold text-slate-600 bg-slate-50 p-2 border-r border-slate-200">
+                  College
+                </td>
+                <td className="font-medium text-slate-900 p-2 border-r border-slate-200">
+                  {student.collegePreferred || matchedCollegeStructure?.college?.name || '—'}
+                </td>
+                <td className="font-semibold text-slate-600 bg-slate-50 p-2 border-r border-slate-200">
+                  Course
+                </td>
+                <td className="font-medium text-slate-900 p-2">
+                  {student.courseSelected || matchedCollegeStructure?.course?.name || '—'}
+                </td>
+              </tr>
+              <tr>
+                <td className="font-semibold text-slate-600 bg-slate-50 p-2 border-r border-slate-200">
+                  Total Fee {discountAmount > 0 ? `(After ₹${discountAmount.toLocaleString('en-IN')} Discount)` : ''}
+                </td>
+                <td className="font-bold text-slate-900 p-2 border-r border-slate-200">
+                  ₹{effectiveTotalFee.toLocaleString('en-IN')}
+                </td>
+                <td className="font-semibold text-slate-600 bg-slate-50 p-2 border-r border-slate-200">
+                  Total Paid / Balance Due
+                </td>
+                <td className="font-bold p-2">
+                  <span className="text-emerald-700">
+                    Paid: ₹{effectiveTotalPaid.toLocaleString('en-IN')}
+                  </span>
+                  {' | '}
+                  <span className="text-rose-700">
+                    Balance: ₹{effectiveBalanceDue.toLocaleString('en-IN')}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Selected Payment Records */}
+        <div className="border border-slate-300 rounded overflow-hidden">
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="bg-slate-100 border-b border-slate-300 text-left">
+                <th className="p-2 border-r border-slate-200 font-semibold text-slate-700 w-10">
+                  #
+                </th>
+                <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">
+                  Payment Date
+                </th>
+                <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">
+                  Direction
+                </th>
+                <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">
+                  Payment Mode
+                </th>
+                <th className="p-2 border-r border-slate-200 font-semibold text-slate-700">
+                  Transaction Reference
+                </th>
+                <th className="p-2 font-semibold text-slate-700 text-right">
+                  Payment Amount
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {selectedPrintPayments.map((p, idx) => {
+                const pFrom = normalizePaymentParty(p.paymentFrom, 'STUDENT');
+                const pTo = normalizePaymentParty(p.paymentTo, 'AMIGO');
+                return (
+                  <tr key={p.id} className="border-b border-slate-200">
+                    <td className="p-2 border-r border-slate-200 text-slate-600">
+                      {idx + 1}
+                    </td>
+                    <td className="p-2 border-r border-slate-200">
+                      {formatDate(p.paymentDate)}
+                    </td>
+                    <td className="p-2 border-r border-slate-200">
+                      {formatPaymentPartyLabel(pFrom, p.paymentFromName)} →{' '}
+                      {formatPaymentPartyLabel(pTo, p.paymentToName)}
+                    </td>
+                    <td className="p-2 border-r border-slate-200">{p.paymentMethod}</td>
+                    <td className="p-2 border-r border-slate-200 font-mono text-[11px]">
+                      {p.paymentReference || '—'}
+                    </td>
+                    <td className="p-2 text-right font-bold font-mono text-slate-900">
+                      ₹{Number(p.amount || 0).toLocaleString('en-IN')}
+                    </td>
+                  </tr>
+                );
+              })}
+              <tr className="bg-slate-50 font-bold">
+                <td colSpan={5} className="p-2 text-right border-r border-slate-200 text-slate-800">
+                  Selected Total ({selectedPrintPayments.length}{' '}
+                  {selectedPrintPayments.length === 1 ? 'record' : 'records'}):
+                </td>
+                <td className="p-2 text-right font-mono text-slate-900">
+                  ₹{selectedPrintSubtotal.toLocaleString('en-IN')}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
       {/* KPI Financial Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <Card className="border border-slate-200 shadow-2xs">
           <CardContent className="p-3.5 flex items-center justify-between">
             <div>
@@ -335,7 +501,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
       </div>
 
       {/* Payment Progress Bar */}
-      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-1.5">
+      <div className="no-print bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-1.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-slate-700">Fee Payment Progress</span>
           <span className="font-bold text-indigo-600">{percentagePaid}% Paid</span>
@@ -360,7 +526,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
 
       {/* Institutional / College Fee Breakdown (Configured) */}
       {matchedCollegeStructure && (
-        <div className="bg-indigo-50/50 p-4 rounded-xl border border-indigo-200/80 space-y-3">
+        <div className="no-print bg-indigo-50/50 p-4 rounded-xl border border-indigo-200/80 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <div className="h-7 w-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
@@ -406,8 +572,102 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
         </div>
       )}
 
-      {/* Payment History Card, Category Flow Summary & Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+      {/* Print Row Selection Panel */}
+      {isPrintSelectOpen && (
+        <div className="no-print bg-white rounded-xl border border-indigo-200 shadow-xs p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900">
+                Select Payment Rows for Print Report
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                Selected {selectedPrintPayments.length} of {filteredPayments.length} payment{' '}
+                {filteredPayments.length === 1 ? 'record' : 'records'} • Subtotal: ₹
+                {selectedPrintSubtotal.toLocaleString('en-IN')}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => setSelectedPrintIds(filteredPayments.map((p) => p.id))}
+                className="text-xs cursor-pointer"
+              >
+                Select All
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => setSelectedPrintIds([])}
+                className="text-xs cursor-pointer"
+              >
+                Deselect All
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                onClick={handlePrintSelected}
+                disabled={selectedPrintPayments.length === 0}
+                className="bg-slate-900 hover:bg-slate-800 text-white text-xs cursor-pointer"
+              >
+                <Printer className="h-3.5 w-3.5 mr-1" />
+                Print Selected ({selectedPrintPayments.length})
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => setIsPrintSelectOpen(false)}
+                className="text-xs text-slate-500 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
+            {filteredPayments.map((p) => {
+              const checked = selectedPrintIds.includes(p.id);
+              const pFrom = normalizePaymentParty(p.paymentFrom, 'STUDENT');
+              const pTo = normalizePaymentParty(p.paymentTo, 'AMIGO');
+              return (
+                <label
+                  key={`print-${p.id}`}
+                  className="flex items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => togglePrintRow(p.id)}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span className="font-medium text-slate-700 whitespace-nowrap">
+                      {formatDate(p.paymentDate)}
+                    </span>
+                    <span className="text-slate-600 truncate">
+                      {formatPaymentPartyLabel(pFrom, p.paymentFromName)} →{' '}
+                      {formatPaymentPartyLabel(pTo, p.paymentToName)}
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-mono truncate">
+                      {p.paymentMethod}
+                      {p.paymentReference ? ` (${p.paymentReference})` : ''}
+                    </span>
+                  </div>
+                  <span className="font-bold font-mono text-emerald-700 shrink-0">
+                    ₹{Number(p.amount || 0).toLocaleString('en-IN')}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Payment History Card, Category Flow Summary & Multi-Select Filters */}
+      <div className="no-print bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="p-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <h3 className="text-xs font-bold text-slate-800">Fee Payment History</h3>
@@ -418,43 +678,31 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
 
           <div className="flex items-center gap-2 flex-wrap">
             {allPayments.length > 0 && (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={handleExportPaymentsCsv}
-                  className="text-xs no-print cursor-pointer"
-                  title="Export Payment History as CSV"
-                >
-                  <Download className="h-3.5 w-3.5 mr-1 text-slate-500" />
-                  Export CSV
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => window.print()}
-                  className="text-xs no-print cursor-pointer"
-                  title="Print Fee Statement / Save as PDF"
-                >
-                  <Printer className="h-3.5 w-3.5 mr-1 text-slate-500" />
-                  Print Statement
-                </Button>
-              </>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={handleOpenPrintSelector}
+                className="text-xs no-print cursor-pointer"
+                title="Select payment rows and print report"
+              >
+                <Printer className="h-3.5 w-3.5 mr-1 text-slate-500" />
+                Print Report
+              </Button>
             )}
 
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => setIsFeeDeadlineOpen(true)}
-              className="text-xs border-rose-200 text-rose-700 hover:bg-rose-50 no-print cursor-pointer"
-            >
-              <Clock className="h-3.5 w-3.5 mr-1" />
-              Set Fee Deadline
-            </Button>
+            {hasFeature('notifications') && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => setIsFeeDeadlineOpen(true)}
+                className="text-xs border-rose-200 text-rose-700 hover:bg-rose-50 no-print cursor-pointer"
+              >
+                <Clock className="h-3.5 w-3.5 mr-1" />
+                Set Fee Deadline
+              </Button>
+            )}
 
             <Button
               size="xs"
@@ -467,7 +715,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
           </div>
         </div>
 
-        {/* Category Summary Strip + From/To Filters */}
+        {/* Category Summary Strip + Multi-Select From/To Filters */}
         {allPayments.length > 0 && (
           <div className="p-3.5 border-b border-slate-100 bg-slate-50/50 space-y-3">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -505,68 +753,195 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
-                  <Filter className="h-3.5 w-3.5 text-slate-400" />
-                  Direction Filter:
-                </span>
-
-                <select
-                  aria-label="Filter by Payment From"
-                  value={filterFrom}
-                  onChange={(e) => setFilterFrom(e.target.value as 'ALL' | PaymentParty)}
-                  className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="ALL">From: All Categories</option>
-                  {PAYMENT_PARTY_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      From: {opt.label}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  aria-label="Filter by Payment To"
-                  value={filterTo}
-                  onChange={(e) => setFilterTo(e.target.value as 'ALL' | PaymentParty)}
-                  className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="ALL">To: All Categories</option>
-                  {PAYMENT_PARTY_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      To: {opt.label}
-                    </option>
-                  ))}
-                </select>
-
-                {isFiltered && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => {
-                      setFilterFrom('ALL');
-                      setFilterTo('ALL');
-                    }}
-                    className="text-xs text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  >
-                    <RotateCcw className="h-3 w-3 mr-1" />
-                    Reset
-                  </Button>
-                )}
-              </div>
-
-              <div className="text-[11px] font-medium text-slate-600">
-                Showing <strong>{filteredPayments.length}</strong> of{' '}
-                <strong>{allPayments.length}</strong>{' '}
-                {filteredPayments.length === 1 ? 'record' : 'records'}
-                {isFiltered && (
-                  <span className="ml-2 font-bold text-indigo-700">
-                    (Filtered Total: ₹{directionSummary.filteredTotal.toLocaleString('en-IN')})
+            <div className="space-y-2.5 no-print">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                    <Filter className="h-3.5 w-3.5 text-slate-400" />
+                    Direction Filters (Multiple Selection):
                   </span>
-                )}
+                  {isFiltered && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => {
+                        setFilterFroms([]);
+                        setFilterTos([]);
+                      }}
+                      className="text-xs text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3 mr-1" />
+                      Reset
+                    </Button>
+                  )}
+                </div>
+
+                <div className="text-[11px] font-medium text-slate-600">
+                  Showing <strong>{filteredPayments.length}</strong> of{' '}
+                  <strong>{allPayments.length}</strong>{' '}
+                  {filteredPayments.length === 1 ? 'record' : 'records'}
+                  {isFiltered && (
+                    <span className="ml-2 font-bold text-indigo-700">
+                      (Filtered Total: ₹{directionSummary.filteredTotal.toLocaleString('en-IN')})
+                    </span>
+                  )}
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div className="bg-white rounded-lg border border-slate-200 p-2.5">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-semibold text-slate-600">
+                      From ({filterFroms.length === 0 ? 'All' : `${filterFroms.length} selected`})
+                    </span>
+                    <div className="flex items-center gap-2 text-[10px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setFilterFroms([...ALL_PARTY_VALUES])}
+                        className="text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        Select All
+                      </button>
+                      {filterFroms.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setFilterFroms([])}
+                          className="text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PAYMENT_PARTY_OPTIONS.map((opt) => {
+                      const selected = filterFroms.includes(opt.value);
+                      return (
+                        <button
+                          key={`s360-from-${opt.value}`}
+                          type="button"
+                          onClick={() => toggleFilterFrom(opt.value)}
+                          aria-pressed={selected}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                            selected
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-lg border border-slate-200 p-2.5">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-semibold text-slate-600">
+                      To ({filterTos.length === 0 ? 'All' : `${filterTos.length} selected`})
+                    </span>
+                    <div className="flex items-center gap-2 text-[10px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setFilterTos([...ALL_PARTY_VALUES])}
+                        className="text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        Select All
+                      </button>
+                      {filterTos.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setFilterTos([])}
+                          className="text-rose-600 hover:underline cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PAYMENT_PARTY_OPTIONS.map((opt) => {
+                      const selected = filterTos.includes(opt.value);
+                      return (
+                        <button
+                          key={`s360-to-${opt.value}`}
+                          type="button"
+                          onClick={() => toggleFilterTo(opt.value)}
+                          aria-pressed={selected}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                            selected
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Automatic From -> To Combination Payment Summary */}
+              {isFiltered && combinationSummary.rows.length > 0 && (
+                <div className="bg-white rounded-lg border border-indigo-200/80 overflow-hidden">
+                  <div className="px-3 py-2 bg-indigo-50/70 border-b border-indigo-100 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-indigo-900 uppercase tracking-wider">
+                      Selected From → To Payment Summary
+                    </span>
+                    <span className="text-[11px] font-semibold text-indigo-700">
+                      {combinationSummary.overallCount}{' '}
+                      {combinationSummary.overallCount === 1 ? 'transaction' : 'transactions'}
+                    </span>
+                  </div>
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-semibold border-b border-slate-100">
+                      <tr>
+                        <th className="py-2 px-3">From</th>
+                        <th className="py-2 px-3">To</th>
+                        <th className="py-2 px-3 text-right">Total Payment</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {combinationSummary.rows.map((row) => (
+                        <tr key={row.key}>
+                          <td className="py-2 px-3">
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold ${PAYMENT_PARTY_BADGE_CLASS[row.from]}`}
+                            >
+                              {row.fromLabel}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3">
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold ${PAYMENT_PARTY_BADGE_CLASS[row.to]}`}
+                            >
+                              {row.toLabel}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-right font-bold font-mono text-slate-900">
+                            ₹{row.totalAmount.toLocaleString('en-IN')}
+                            <span className="text-[10px] font-sans font-normal text-slate-400 ml-1.5">
+                              ({row.count})
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-slate-50 border-t border-slate-200 font-bold">
+                      <tr>
+                        <td colSpan={2} className="py-2 px-3 text-slate-700">
+                          Overall Matching Total
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-indigo-700">
+                          ₹{combinationSummary.overallTotal.toLocaleString('en-IN')}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -590,8 +965,8 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
               variant="outline"
               size="xs"
               onClick={() => {
-                setFilterFrom('ALL');
-                setFilterTo('ALL');
+                setFilterFroms([]);
+                setFilterTos([]);
               }}
             >
               Clear Direction Filters
@@ -618,7 +993,12 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                 {filteredPayments.map((payment, index) => {
                   const pFrom = normalizePaymentParty(payment.paymentFrom, 'STUDENT');
                   const pTo = normalizePaymentParty(payment.paymentTo, 'AMIGO');
-                  const dirMeta = getPaymentDirectionMeta(pFrom, pTo);
+                  const dirMeta = getPaymentDirectionMeta(
+                    pFrom,
+                    pTo,
+                    payment.paymentFromName,
+                    payment.paymentToName,
+                  );
 
                   return (
                     <TableRow key={payment.id}>
@@ -634,13 +1014,13 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                             <span
                               className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold ${PAYMENT_PARTY_BADGE_CLASS[pFrom]}`}
                             >
-                              {PAYMENT_PARTY_LABELS[pFrom]}
+                              {formatPaymentPartyLabel(pFrom, payment.paymentFromName)}
                             </span>
                             <ArrowRight className="h-3 w-3 text-slate-400 shrink-0" />
                             <span
                               className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold ${PAYMENT_PARTY_BADGE_CLASS[pTo]}`}
                             >
-                              {PAYMENT_PARTY_LABELS[pTo]}
+                              {formatPaymentPartyLabel(pTo, payment.paymentToName)}
                             </span>
                           </div>
                           <span className="text-[10px] text-slate-400 font-medium">
@@ -734,6 +1114,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
           totalFee={effectiveTotalFee}
           remainingBalance={effectiveBalanceDue}
           editingPayment={editingPayment}
+          existingPayments={allPayments}
         />
       )}
 

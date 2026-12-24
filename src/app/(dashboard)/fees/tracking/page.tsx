@@ -6,6 +6,7 @@ import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Card, CardContent } from '@/components/common/Card';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
+import { useAuth } from '@/components/providers/AuthProvider';
 import {
   useAcademicYears,
   useColleges,
@@ -17,6 +18,7 @@ import { PaymentStatus } from '@/features/students/types/student.types';
 import { useBranchAccess } from '@/lib/constants/branches';
 
 export default function StudentFeeTrackingPage() {
+  const { hasFeature } = useAuth();
   const { isSuperAdmin, accessibleBranches } = useBranchAccess();
   const { data: collegesData } = useColleges({ limit: 200 });
   const { data: coursesData } = useCourses({ limit: 200 });
@@ -413,12 +415,16 @@ export default function StudentFeeTrackingPage() {
                               aria-label={`Select ${rec.name}`}
                               className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
                             />
-                            <Link
-                              href={`/students/${rec.id}`}
-                              className="hover:text-rose-600 transition-colors"
-                            >
-                              {rec.name}
-                            </Link>
+                            {hasFeature('students') ? (
+                              <Link
+                                href={`/students/${rec.id}`}
+                                className="hover:text-rose-600 transition-colors"
+                              >
+                                {rec.name}
+                              </Link>
+                            ) : (
+                              <span>{rec.name}</span>
+                            )}
                           </div>
                         </td>
                         <td className="py-3 px-3.5 text-slate-600 whitespace-nowrap">

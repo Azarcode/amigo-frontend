@@ -8,6 +8,7 @@ import {
   ConvertLeadDto,
   QueryStudentsParams,
   ReassignAgentDto,
+  RecordBatchPaymentDto,
   RecordPaymentDto,
   UpdatePaymentDto,
   UpdateStatusDto,
@@ -97,6 +98,22 @@ export function useRecordPayment() {
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: RecordPaymentDto }) =>
       studentsApi.recordPayment(id, dto),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.detail(id) });
+      queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
+      queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-ledger'] });
+      queryClient.invalidateQueries({ queryKey: ['education', 'fee-tracking'] });
+    },
+  });
+}
+
+export function useRecordPaymentsBatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: RecordBatchPaymentDto }) =>
+      studentsApi.recordPaymentsBatch(id, dto),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.detail(id) });
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });

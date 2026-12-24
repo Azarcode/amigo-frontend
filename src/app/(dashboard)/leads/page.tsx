@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Download, Plus, Printer } from 'lucide-react';
+import { Download, Plus, Upload } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Card, CardContent } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -15,12 +15,13 @@ import { LeadFilters } from '@/features/leads/components/LeadFilters';
 import { LeadStatusModal } from '@/features/leads/components/LeadStatusModal';
 import { LeadTable } from '@/features/leads/components/LeadTable';
 import { AssignLeadAdminsModal } from '@/features/leads/components/AssignLeadAdminsModal';
+import { ImportLeadsCsvModal } from '@/features/leads/components/ImportLeadsCsvModal';
 import { useDeleteLead, useLeads } from '@/features/leads/hooks/useLeads';
 import { Lead, QueryLeadsDto } from '@/features/leads/types/lead.types';
 import { ConvertToStudentModal } from '@/features/students/components/ConvertToStudentModal';
 import { ConvertLeadToCandidateModal } from '@/features/candidates/components/ConvertLeadToCandidateModal';
+import { buildLeadsCsvFilename, exportLeadsCsv } from '@/features/leads/utils/leadExcel';
 import { getErrorMessage, isAuthError } from '@/lib/api/errors';
-import { exportToCsv, formatDate, formatDateTime } from '@/lib/utils';
 
 export default function LeadsPage() {
   const toast = useToast();
@@ -37,6 +38,7 @@ export default function LeadsPage() {
   const [leadToConvert, setLeadToConvert] = useState<Lead | null>(null);
   const [leadToConvertCandidate, setLeadToConvertCandidate] = useState<Lead | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const { data, isLoading, isError, error, refetch } = useLeads(filters);
   const deleteLeadMutation = useDeleteLead();
@@ -56,9 +58,15 @@ export default function LeadsPage() {
       studyMode: undefined,
       source: undefined,
       calledById: undefined,
+      assignedCounsellor: undefined,
       courseDemanded: undefined,
       branch: undefined,
       academicYear: undefined,
+      sector: undefined,
+      nextFollowUpFrom: undefined,
+      nextFollowUpTo: undefined,
+      createdFrom: undefined,
+      createdTo: undefined,
     });
   };
 
@@ -113,37 +121,9 @@ export default function LeadsPage() {
         }
       }
 
-      const exportRows = allRecords.map((lead, index) => ({
-        'S.No': index + 1,
-        'Sector': lead.sector || 'EDUCATION',
-        'Lead Name': lead.studentName,
-        'Phone Number': lead.phoneNumber,
-        'Email Address': lead.email || '',
-        'Place / City': lead.currentLocation || lead.studentPlace || '',
-        'Address': lead.address || '',
-        'Course Demanded': lead.courseDemanded || '',
-        'Study Mode': lead.studyMode || '',
-        'Job Preference': lead.jobPreference || '',
-        'Preferred Industry': lead.preferredIndustry || '',
-        'Work Experience': lead.workExperience || '',
-        'Expected Salary': lead.expectedSalary || '',
-        'Expected Location': lead.expectedJobLocation || '',
-        'Skills': lead.skills || '',
-        'Educational Qualification': lead.educationalQualification || '',
-        'Preferred Area': lead.areaPreferred || '',
-        'Lead Status': lead.leadStatus,
-        'Lead Source': lead.source,
-        'Assigned Staff': lead.calledBy?.name || 'Unassigned',
-        'Supervising Admins': lead.assignedAdmins?.map((a) => a.name).join('; ') || 'None',
-        'Next Follow-Up Date': lead.nextFollowUp ? formatDateTime(lead.nextFollowUp) : '',
-        'Previous Follow-Up': lead.previousFollowUp ? formatDateTime(lead.previousFollowUp) : '',
-        'Remarks': lead.remarks || '',
-        'Feedback': lead.feedback || '',
-        'Registered Date': formatDate(lead.createdAt),
-      }));
-
-      exportToCsv(`leads_export_${new Date().toISOString().slice(0, 10)}`, exportRows);
-      toast.success(`Successfully exported ${exportRows.length} leads to CSV`);
+      const filename = buildLeadsCsvFilename(filters);
+      exportLeadsCsv(filename, allRecords);
+      toast.success(`Downloaded ${allRecords.length} leads as ${filename}`);
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -183,7 +163,7 @@ export default function LeadsPage() {
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
-          <Button
+          {/* <Button
             type="button"
             variant="outline"
             size="sm"
@@ -194,8 +174,17 @@ export default function LeadsPage() {
           >
             <Printer className="h-4 w-4 mr-1.5 text-slate-500" />
             Print Report
-          </Button>
+          </Button> */}
 
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsImportModalOpen(true)}
+            className="h-10 px-4 text-sm font-medium rounded-xl"
+          >
+            <Upload className="h-4 w-4 mr-1.5 text-slate-500" />
+            Import CSV
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -205,7 +194,7 @@ export default function LeadsPage() {
             className="h-10 px-4 text-sm font-medium rounded-xl"
           >
             <Download className="h-4 w-4 mr-1.5 text-slate-500" />
-            {isExporting ? 'Exporting...' : 'Export CSV'}
+            {isExporting ? 'Downloading...' : 'Download CSV'}
           </Button>
           <Link href="/leads/new">
             <Button size="sm" className="h-10 px-4 text-sm font-semibold rounded-xl shadow-xs">
@@ -301,6 +290,12 @@ export default function LeadsPage() {
           initialAdminIds={leadToAssign.assignedAdmins?.map((a) => a.id) || []}
         />
       )}
+
+      {/* Import Leads CSV Modal */}
+      <ImportLeadsCsvModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+      />
 
       {/* Convert to Student Modal */}
       {leadToConvert && (

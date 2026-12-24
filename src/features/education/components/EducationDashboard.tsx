@@ -33,7 +33,7 @@ import { formatDate } from '@/lib/utils';
 import { useBranchAccess } from '@/lib/constants/branches';
 
 export function EducationDashboard() {
-  const { user } = useAuth();
+  const { user, hasFeature } = useAuth();
   const { isSuperAdmin: isBranchSuperAdmin, accessibleBranches, defaultBranch } = useBranchAccess();
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [selectedYear, setSelectedYear] = useState('ALL');
@@ -559,22 +559,33 @@ export function EducationDashboard() {
                       key={std.id}
                       className="p-2 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-between text-xs"
                     >
-                      <div>
-                        <Link
-                          href={`/students/${std.id}`}
-                          className="font-bold text-slate-900 hover:text-rose-600"
-                        >
-                          {std.name}
+                      {hasFeature('students') ? (
+                        <div>
+                          <Link
+                            href={`/students/${std.id}`}
+                            className="font-bold text-slate-900 hover:text-rose-600"
+                          >
+                            {std.name}
+                          </Link>
+                          <span className="text-[11px] text-slate-500 block">
+                            {std.courseSelected || 'Course unselected'} &bull; ID: {std.studentId}
+                          </span>
+                        </div>
+                      ) : (
+                        <div>
+                          <span className="font-bold text-slate-900">{std.name}</span>
+                          <span className="text-[11px] text-slate-500 block">
+                            {std.courseSelected || 'Course unselected'} &bull; ID: {std.studentId}
+                          </span>
+                        </div>
+                      )}
+                      {hasFeature('students') && (
+                        <Link href={`/students/${std.id}`}>
+                          <Button variant="outline" size="sm" className="h-6 px-2 text-[10px] font-semibold">
+                            Verify Docs
+                          </Button>
                         </Link>
-                        <span className="text-[11px] text-slate-500 block">
-                          {std.courseSelected || 'Course unselected'} &bull; ID: {std.studentId}
-                        </span>
-                      </div>
-                      <Link href={`/students/${std.id}`}>
-                        <Button variant="outline" size="sm" className="h-6 px-2 text-[10px] font-semibold">
-                          Verify Docs
-                        </Button>
-                      </Link>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -585,7 +596,9 @@ export function EducationDashboard() {
       </div>
 
       {/* Staff Lead Creation Performance Analytics */}
-      <StaffPerformanceSection sector="EDUCATION" branch={effectiveBranch} />
+      {hasFeature('staff_performance') && (
+        <StaffPerformanceSection sector="EDUCATION" branch={effectiveBranch} />
+      )}
 
       {/* Counsellor Performance Overview */}
       <Card className="shadow-xs">
@@ -596,11 +609,13 @@ export function EducationDashboard() {
               Counsellor Performance Overview
             </CardTitle>
           </div>
-          <Link href="/leads">
-            <span className="text-xs font-semibold text-rose-600 hover:underline">
-              View All Leads
-            </span>
-          </Link>
+          {hasFeature('leads') && (
+            <Link href="/leads">
+              <span className="text-xs font-semibold text-rose-600 hover:underline">
+                View All Leads
+              </span>
+            </Link>
+          )}
         </CardHeader>
         <CardContent>
           {counsellors.length === 0 ? (
@@ -654,53 +669,65 @@ export function EducationDashboard() {
 
       {/* Quick Navigation Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <Link href="/students">
-          <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
-            <GraduationCap className="h-6 w-6 text-rose-600 mb-2 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-bold text-slate-800">Students 360°</span>
-            <span className="text-[10px] text-slate-400 mt-0.5">Admissions & Profiles</span>
-          </div>
-        </Link>
+        {hasFeature('students') && (
+          <Link href="/students">
+            <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
+              <GraduationCap className="h-6 w-6 text-rose-600 mb-2 group-hover:scale-110 transition-transform" />
+              <span className="text-xs font-bold text-slate-800">Students 360°</span>
+              <span className="text-[10px] text-slate-400 mt-0.5">Admissions & Profiles</span>
+            </div>
+          </Link>
+        )}
 
-        <Link href="/fees/structures">
-          <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
-            <FileSpreadsheet className="h-6 w-6 text-amber-600 mb-2 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-bold text-slate-800">College Fee Structure</span>
-            <span className="text-[10px] text-slate-400 mt-0.5">College Database</span>
-          </div>
-        </Link>
+        {hasFeature('fees') && (
+          <Link href="/fees/structures">
+            <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
+              <FileSpreadsheet className="h-6 w-6 text-amber-600 mb-2 group-hover:scale-110 transition-transform" />
+              <span className="text-xs font-bold text-slate-800">College Fee Structure</span>
+              <span className="text-[10px] text-slate-400 mt-0.5">College Database</span>
+            </div>
+          </Link>
+        )}
 
-        <Link href="/couriers">
-          <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
-            <Package className="h-6 w-6 text-indigo-600 mb-2 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-bold text-slate-800">Couriers</span>
-            <span className="text-[10px] text-slate-400 mt-0.5">Dispatch Records</span>
-          </div>
-        </Link>
+        {hasFeature('document_tracking') && (
+          <Link href="/document-tracking">
+            <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
+              <Package className="h-6 w-6 text-indigo-600 mb-2 group-hover:scale-110 transition-transform" />
+              <span className="text-xs font-bold text-slate-800">Document Tracking</span>
+              <span className="text-[10px] text-slate-400 mt-0.5">Dispatch Records</span>
+            </div>
+          </Link>
+        )}
 
-        <Link href="/visitors">
-          <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
-            <Building2 className="h-6 w-6 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-bold text-slate-800">Visitors</span>
-            <span className="text-[10px] text-slate-400 mt-0.5">Office Reception</span>
-          </div>
-        </Link>
+        {hasFeature('office_reception') && (
+          <Link href="/visitors">
+            <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
+              <Building2 className="h-6 w-6 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
+              <span className="text-xs font-bold text-slate-800">Visitors</span>
+              <span className="text-[10px] text-slate-400 mt-0.5">Office Reception</span>
+            </div>
+          </Link>
+        )}
 
-        <Link href="/hr">
-          <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
-            <Users className="h-6 w-6 text-blue-600 mb-2 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-bold text-slate-800">HR & Payroll</span>
-            <span className="text-[10px] text-slate-400 mt-0.5">Staff Attendance</span>
-          </div>
-        </Link>
+        {hasFeature('hr') && (
+          <Link href="/hr">
+            <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
+              <Users className="h-6 w-6 text-blue-600 mb-2 group-hover:scale-110 transition-transform" />
+              <span className="text-xs font-bold text-slate-800">HR & Payroll</span>
+              <span className="text-[10px] text-slate-400 mt-0.5">Staff Attendance</span>
+            </div>
+          </Link>
+        )}
 
-        <Link href="/reports">
-          <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
-            <BarChart3 className="h-6 w-6 text-purple-600 mb-2 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-bold text-slate-800">Analytics</span>
-            <span className="text-[10px] text-slate-400 mt-0.5">Audits & Reports</span>
-          </div>
-        </Link>
+        {hasFeature('reports') && (
+          <Link href="/reports">
+            <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-slate-200 hover:border-rose-300 hover:shadow-xs transition-all text-center group cursor-pointer">
+              <BarChart3 className="h-6 w-6 text-purple-600 mb-2 group-hover:scale-110 transition-transform" />
+              <span className="text-xs font-bold text-slate-800">Analytics</span>
+              <span className="text-[10px] text-slate-400 mt-0.5">Audits & Reports</span>
+            </div>
+          </Link>
+        )}
       </div>
     </div>
   );

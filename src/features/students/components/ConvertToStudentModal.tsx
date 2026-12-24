@@ -47,15 +47,16 @@ export function ConvertToStudentModal({
   const [selectedCollegeName, setSelectedCollegeName] = useState('');
 
   useEffect(() => {
-    if (isOpen && lead.areaPreferred && colleges.length > 0) {
+    const collegeHint = lead.preferredCollege || lead.areaPreferred;
+    if (isOpen && collegeHint && colleges.length > 0) {
       const matched = colleges.find(
-        (c: any) => c.name?.toLowerCase() === lead.areaPreferred?.trim().toLowerCase(),
+        (c: any) => c.name?.toLowerCase() === collegeHint.trim().toLowerCase(),
       );
       if (matched) {
         setSelectedCollegeName(matched.name);
       }
     }
-  }, [isOpen, lead.areaPreferred, colleges]);
+  }, [isOpen, lead.preferredCollege, lead.areaPreferred, colleges]);
 
   const selectedCollege = colleges.find((c: any) => c.name === selectedCollegeName);
   const matchedStructure = findMatchingFeeStructure(

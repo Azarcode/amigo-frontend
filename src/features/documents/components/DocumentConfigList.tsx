@@ -2,17 +2,13 @@
 
 import React, { useState } from 'react';
 import {
-  AlertCircle,
   Briefcase,
-  CheckCircle2,
   Edit2,
-  Filter,
   GraduationCap,
   Layers,
   Plus,
   Power,
   Search,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
@@ -90,7 +86,7 @@ export function DocumentConfigList() {
                 sectorFilter === '' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              All Sectors
+              All
             </button>
             <button
               type="button"
@@ -124,9 +120,9 @@ export function DocumentConfigList() {
             onChange={(e) => setRequirementFilter(e.target.value as any)}
             className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs focus:border-rose-500 focus:outline-hidden"
           >
-            <option value="ALL">All Rules (Mandatory & Optional)</option>
-            <option value="REQUIRED">Mandatory Only</option>
-            <option value="OPTIONAL">Optional Only</option>
+            <option value="ALL">All Rules</option>
+            <option value="REQUIRED">Mandatory</option>
+            <option value="OPTIONAL">Optional</option>
           </select>
 
           {/* Search */}
@@ -134,7 +130,7 @@ export function DocumentConfigList() {
             <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search checklist items..."
+              placeholder="Search documents..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden focus:border-rose-400 w-44 sm:w-56"
@@ -142,36 +138,33 @@ export function DocumentConfigList() {
           </div>
         </div>
 
-        {/* Add custom requirement button */}
+        {/* Add button */}
         <Button
           size="sm"
           onClick={() => setActiveModalConfig(null)}
           className="bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-xs text-xs whitespace-nowrap cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5 mr-1.5" />
-          Add Document Requirement
+          Add Document
         </Button>
       </div>
 
       {/* Grid of Configured Requirements */}
       {isLoading ? (
         <div className="py-16 flex justify-center">
-          <LoadingSpinner size="lg" message="Loading configurable checklist rules..." />
+          <LoadingSpinner size="lg" message="Loading documents..." />
         </div>
       ) : filteredConfigs.length === 0 ? (
-        <div className="p-12 text-center bg-white border border-dashed border-slate-200 rounded-3xl">
+        <div className="p-10 text-center bg-white border border-dashed border-slate-200 rounded-2xl">
           <Layers className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <h4 className="text-sm font-bold text-slate-700">No document requirements found</h4>
-          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            Create custom document requirements for Education or Job sectors to mandate certificates, marksheets, and identity proofs.
-          </p>
+          <h4 className="text-sm font-bold text-slate-700">No documents found</h4>
           <Button
             size="sm"
             onClick={() => setActiveModalConfig(null)}
             className="mt-4 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs"
           >
             <Plus className="h-3.5 w-3.5 mr-1" />
-            Create First Requirement
+            Add Document
           </Button>
         </div>
       ) : (
@@ -227,26 +220,12 @@ export function DocumentConfigList() {
                     </button>
                   </div>
 
-                  {/* Title & Description */}
+                  {/* Title */}
                   <div className="mt-2.5">
                     <h4 className="text-sm font-bold text-slate-900 leading-snug">
                       {config.name}
                     </h4>
-                    {config.description ? (
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
-                        {config.description}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-slate-400 italic mt-1">No custom instructions specified.</p>
-                    )}
                   </div>
-
-                  {/* Applicable Course Criteria */}
-                  {config.applicableCourse && config.applicableCourse !== 'ALL' && (
-                    <div className="mt-2.5 p-2 bg-indigo-50/60 border border-indigo-100/80 rounded-xl text-[11px] text-indigo-900 font-medium">
-                      Applies to Course: <strong>{config.applicableCourse}</strong>
-                    </div>
-                  )}
                 </div>
 
                 {/* Bottom Footer with Actions */}
@@ -298,9 +277,9 @@ export function DocumentConfigList() {
           isOpen={!!configToDelete}
           onClose={() => setConfigToDelete(null)}
           onConfirm={handleConfirmDelete}
-          title="Delete Document Requirement"
-          message={`Are you sure you want to remove requirement "${configToDelete.name}"? If students have already uploaded records for this document, it will be safely deactivated to protect audit history.`}
-          confirmText="Confirm Delete"
+          title="Delete Document"
+          message={`Remove "${configToDelete.name}"?`}
+          confirmText="Delete"
           variant="danger"
           isLoading={deleteMutation.isPending}
         />

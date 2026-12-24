@@ -8,7 +8,7 @@ export default function CouriersRedirectPage() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace('/students');
+    router.replace('/document-tracking');
   }, [router]);
 
   return (
