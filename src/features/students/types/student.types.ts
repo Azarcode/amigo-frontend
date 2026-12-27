@@ -31,6 +31,12 @@ export type PaymentMethod =
 
 export type PaymentParty = 'STUDENT' | 'AGENT' | 'COLLEGE' | 'AMIGO' | 'OTHER';
 
+export type PaymentCategory =
+  | 'STUDENT_PAYMENT'
+  | 'COLLEGE_PAYMENT'
+  | 'AGENT_COLLECTION'
+  | 'AMIGO_COLLECTION';
+
 export type DocumentType =
   | 'SSLC_CERTIFICATE'
   | 'PLUS_TWO_CERTIFICATE'
@@ -55,6 +61,12 @@ export interface LeadSummaryRef {
   serialNumber: number;
   studentName: string;
   phoneNumber: string;
+  referralType?: string | null;
+  referralPerson?: {
+    id: string;
+    name: string;
+    referralType: string;
+  } | null;
 }
 
 export interface StudentDocument {
@@ -77,6 +89,21 @@ export interface StudentDocument {
   updatedAt: string;
 }
 
+export type FeeYear =
+  | 'First Year'
+  | 'Second Year'
+  | 'Third Year'
+  | 'Fourth Year'
+  | 'Fifth Year';
+
+export const FEE_YEAR_OPTIONS: FeeYear[] = [
+  'First Year',
+  'Second Year',
+  'Third Year',
+  'Fourth Year',
+  'Fifth Year',
+];
+
 export interface StudentPayment {
   id: string;
   studentId: string;
@@ -84,11 +111,13 @@ export interface StudentPayment {
   paymentMethod: PaymentMethod;
   paymentFrom?: PaymentParty;
   paymentTo?: PaymentParty;
+  paymentCategory?: PaymentCategory | null;
   paymentFromName?: string | null;
   paymentToName?: string | null;
   paymentReference?: string | null;
   paymentDate: string;
   paymentStatus: PaymentStatus;
+  feeYear?: FeeYear | string | null;
   receiptUrl?: string | null;
   remarks?: string | null;
   recordedById?: string | null;
@@ -179,6 +208,11 @@ export interface Student {
   assignedAdmins?: UserSummaryRef[];
 }
 
+export interface CreateManualStudentDto {
+  name: string;
+  phone: string;
+}
+
 export interface ConvertLeadDto {
   leadId: string;
   name: string;
@@ -238,12 +272,14 @@ export interface UpdateStudentDto {
 export interface RecordPaymentDto {
   amount: number;
   paymentMethod: PaymentMethod;
+  paymentCategory?: PaymentCategory;
   paymentFrom?: PaymentParty;
   paymentTo?: PaymentParty;
   paymentFromName?: string;
   paymentToName?: string;
   paymentReference?: string;
   paymentDate?: string;
+  feeYear: FeeYear;
   receiptUrl?: string;
   remarks?: string;
 }
@@ -251,12 +287,14 @@ export interface RecordPaymentDto {
 export interface RecordBatchPaymentDto {
   amount: number;
   paymentMethod: PaymentMethod;
+  paymentCategory?: PaymentCategory;
   paymentFroms: PaymentParty[];
   paymentTos: PaymentParty[];
   paymentFromName?: string;
   paymentToName?: string;
   paymentReference?: string;
   paymentDate?: string;
+  feeYear: FeeYear;
   receiptUrl?: string;
   remarks?: string;
 }
@@ -264,12 +302,14 @@ export interface RecordBatchPaymentDto {
 export interface UpdatePaymentDto {
   amount?: number;
   paymentMethod?: PaymentMethod;
+  paymentCategory?: PaymentCategory;
   paymentFrom?: PaymentParty;
   paymentTo?: PaymentParty;
   paymentFromName?: string;
   paymentToName?: string;
   paymentReference?: string;
   paymentDate?: string;
+  feeYear?: FeeYear;
   receiptUrl?: string;
   remarks?: string;
   paymentStatus?: PaymentStatus;
@@ -322,6 +362,7 @@ export interface QueryStudentsParams {
   studyMode?: StudyMode;
   branch?: string;
   academicYear?: string;
+  feeYear?: FeeYear;
   page?: number;
   limit?: number;
   sortBy?: 'createdAt' | 'admissionDate' | 'name' | 'studentId' | 'totalFee';

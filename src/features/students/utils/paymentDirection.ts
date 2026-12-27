@@ -1,4 +1,9 @@
-import type { PaymentParty } from '../types/student.types';
+import type {
+  PaymentCategory,
+  PaymentParty,
+  Student,
+  StudentPayment,
+} from '../types/student.types';
 
 export const PAYMENT_PARTY_OPTIONS: {
   value: PaymentParty;
@@ -27,6 +32,70 @@ export const PAYMENT_PARTY_BADGE_CLASS: Record<PaymentParty, string> = {
   OTHER: 'bg-violet-50 text-violet-700 border-violet-200/80',
 };
 
+export const PAYMENT_CATEGORY_OPTIONS: {
+  value: PaymentCategory;
+  label: string;
+}[] = [
+  { value: 'STUDENT_PAYMENT', label: 'Student Payment' },
+  { value: 'COLLEGE_PAYMENT', label: 'College Payment' },
+  { value: 'AGENT_COLLECTION', label: 'Agent Collection' },
+  { value: 'AMIGO_COLLECTION', label: 'Amigo Collection' },
+];
+
+export const PAYMENT_CATEGORY_LABELS: Record<PaymentCategory, string> = {
+  STUDENT_PAYMENT: 'Student Payment',
+  COLLEGE_PAYMENT: 'College Payment',
+  AGENT_COLLECTION: 'Agent Collection',
+  AMIGO_COLLECTION: 'Amigo Collection',
+};
+
+export const PAYMENT_CATEGORY_BADGE_CLASS: Record<PaymentCategory, string> = {
+  STUDENT_PAYMENT: 'bg-sky-50 text-sky-700 border-sky-200/90',
+  COLLEGE_PAYMENT: 'bg-indigo-50 text-indigo-700 border-indigo-200/90',
+  AGENT_COLLECTION: 'bg-amber-50 text-amber-800 border-amber-200/90',
+  AMIGO_COLLECTION: 'bg-emerald-50 text-emerald-700 border-emerald-200/90',
+};
+
+export const PAYMENT_CATEGORY_CONFIG: Record<
+  PaymentCategory,
+  {
+    label: string;
+    fromOptions: PaymentParty[];
+    toOptions: PaymentParty[];
+    defaultFrom: PaymentParty;
+    defaultTo: PaymentParty;
+  }
+> = {
+  STUDENT_PAYMENT: {
+    label: 'Student Payment',
+    fromOptions: ['STUDENT', 'COLLEGE', 'AGENT', 'AMIGO'],
+    toOptions: ['STUDENT', 'COLLEGE', 'AGENT', 'AMIGO'],
+    defaultFrom: 'STUDENT',
+    defaultTo: 'AMIGO',
+  },
+  AMIGO_COLLECTION: {
+    label: 'Amigo Collection',
+    fromOptions: ['STUDENT', 'AMIGO', 'AGENT'],
+    toOptions: ['STUDENT', 'AMIGO', 'AGENT'],
+    defaultFrom: 'STUDENT',
+    defaultTo: 'AMIGO',
+  },
+  COLLEGE_PAYMENT: {
+    label: 'College Payment',
+    fromOptions: ['AMIGO', 'STUDENT', 'AGENT', 'COLLEGE'],
+    toOptions: ['AMIGO', 'STUDENT', 'AGENT', 'COLLEGE'],
+    defaultFrom: 'AMIGO',
+    defaultTo: 'COLLEGE',
+  },
+  AGENT_COLLECTION: {
+    label: 'Agent Collection',
+    fromOptions: ['STUDENT', 'AGENT', 'AMIGO'],
+    toOptions: ['STUDENT', 'AGENT', 'AMIGO'],
+    defaultFrom: 'STUDENT',
+    defaultTo: 'AGENT',
+  },
+};
+
 export function formatPaymentPartyLabel(
   party: PaymentParty,
   customName?: string | null,
@@ -36,6 +105,40 @@ export function formatPaymentPartyLabel(
     return trimmed ? `${trimmed} (Other)` : PAYMENT_PARTY_LABELS.OTHER;
   }
   return PAYMENT_PARTY_LABELS[party];
+}
+
+export function resolveEntityAccountName(
+  party: PaymentParty,
+  student?: Student | null,
+  matchedCollegeName?: string | null,
+): string {
+  if (!student) return '';
+  if (party === 'STUDENT') {
+    return student.name?.trim() || '';
+  }
+  if (party === 'COLLEGE') {
+    return student.collegePreferred?.trim() || matchedCollegeName?.trim() || '';
+  }
+  if (party === 'AGENT') {
+    const leadAgent =
+      student.lead?.referralType === 'AGENT'
+        ? student.lead.referralPerson?.name?.trim()
+        : '';
+    const directAgent =
+      student.referredByAgent?.name?.trim() ||
+      student.referredByAgentName?.trim() ||
+      '';
+    const assignedUserAgent =
+      student.assignedAgent?.role === 'AGENT'
+        ? student.assignedAgent.name?.trim()
+        : '';
+    return leadAgent || directAgent || assignedUserAgent || '';
+  }
+  if (party === 'AMIGO') {
+    const branch = student.branch?.trim();
+    return branch ? `AMIGO - ${branch}` : 'AMIGO';
+  }
+  return '';
 }
 
 export function normalizePaymentParty(
@@ -54,15 +157,58 @@ export function normalizePaymentParty(
   return fallback;
 }
 
+export function resolvePaymentCategory(
+  from: PaymentParty,
+  to: PaymentParty,
+  explicitCategory?: PaymentCategory | string | null,
+): PaymentCategory {
+  if (
+    explicitCategory === 'STUDENT_PAYMENT' ||
+    explicitCategory === 'COLLEGE_PAYMENT' ||
+    explicitCategory === 'AGENT_COLLECTION' ||
+    explicitCategory === 'AMIGO_COLLECTION'
+  ) {
+    return explicitCategory;
+  }
+  if (from === 'STUDENT' && to === 'AMIGO') {
+    return 'AMIGO_COLLECTION';
+  }
+  if ((from === 'STUDENT' && to === 'AGENT') || (from === 'AMIGO' && to === 'AGENT')) {
+    return 'AGENT_COLLECTION';
+  }
+  if (from === 'AGENT' && to === 'AMIGO') {
+    return 'AMIGO_COLLECTION';
+  }
+  if ((from !== 'STUDENT' && to === 'COLLEGE') || from === 'COLLEGE') {
+    return 'COLLEGE_PAYMENT';
+  }
+  return 'STUDENT_PAYMENT';
+}
+
+export function getPaymentCategoryDirectionError(
+  category: PaymentCategory,
+  from: PaymentParty,
+  to: PaymentParty,
+): string | null {
+  const cfg = PAYMENT_CATEGORY_CONFIG[category];
+  if (!cfg.fromOptions.includes(from)) {
+    return `From (${PAYMENT_PARTY_LABELS[from]}) is not allowed under ${cfg.label}.`;
+  }
+  if (!cfg.toOptions.includes(to)) {
+    return `To (${PAYMENT_PARTY_LABELS[to]}) is not allowed under ${cfg.label}.`;
+  }
+  if (from === to) {
+    return `Same-party transfer (${PAYMENT_PARTY_LABELS[from]} → ${PAYMENT_PARTY_LABELS[to]}) is not valid.`;
+  }
+  return null;
+}
+
 export function getPaymentDirectionValidationError(
   from: PaymentParty,
   to: PaymentParty,
 ): string | null {
   if (from === to && from !== 'OTHER') {
     return `Same-party transfer (${PAYMENT_PARTY_LABELS[from]} → ${PAYMENT_PARTY_LABELS[to]}) is not valid in a student payment ledger.`;
-  }
-  if (from === 'COLLEGE' && to === 'AGENT') {
-    return 'Direct College to Agent transfers are not valid in a student payment ledger.';
   }
   return null;
 }
@@ -97,109 +243,194 @@ export function getPaymentDirectionMeta(
   to: PaymentParty,
   fromName?: string | null,
   toName?: string | null,
+  category?: PaymentCategory | null,
 ): {
   categoryLabel: string;
   summaryHint: string;
   affectsStudentBalance: 'CREDIT' | 'REFUND' | 'NONE';
 } {
-  if (from === 'STUDENT' && to === 'AMIGO') {
+  const resolvedCategory = resolvePaymentCategory(from, to, category);
+  const categoryLabel = PAYMENT_CATEGORY_LABELS[resolvedCategory];
+
+  if (from === 'STUDENT' && to !== 'STUDENT') {
     return {
-      categoryLabel: 'AMIGO Collection',
-      summaryHint: 'Fee collected by AMIGO from Student • Credits student fee paid',
+      categoryLabel,
+      summaryHint: `Paid by Student to ${formatPaymentPartyLabel(to, toName)} • Credits student fee paid`,
       affectsStudentBalance: 'CREDIT',
     };
   }
-  if (from === 'STUDENT' && to === 'COLLEGE') {
+  if (to === 'STUDENT' && from !== 'STUDENT') {
     return {
-      categoryLabel: 'Direct College Fee',
-      summaryHint: 'Paid by Student directly to College • Credits student fee paid',
-      affectsStudentBalance: 'CREDIT',
-    };
-  }
-  if (from === 'STUDENT' && to === 'AGENT') {
-    return {
-      categoryLabel: 'Collected via Agent',
-      summaryHint: 'Received by Agent from Student • Credits student fee paid',
-      affectsStudentBalance: 'CREDIT',
-    };
-  }
-  if (from === 'AMIGO' && to === 'COLLEGE') {
-    return {
-      categoryLabel: 'College Payment',
-      summaryHint: 'Remitted by AMIGO to College • Tracked as college payout',
-      affectsStudentBalance: 'NONE',
-    };
-  }
-  if (from === 'AMIGO' && to === 'AGENT') {
-    return {
-      categoryLabel: 'Agent Payout',
-      summaryHint: 'Paid by AMIGO to Agent • Tracked as agent payout/commission',
-      affectsStudentBalance: 'NONE',
-    };
-  }
-  if (from === 'AMIGO' && to === 'STUDENT') {
-    return {
-      categoryLabel: 'Student Refund',
-      summaryHint: 'Refunded by AMIGO to Student • Adjusts net fee paid',
+      categoryLabel,
+      summaryHint: `Refunded/Paid by ${formatPaymentPartyLabel(from, fromName)} to Student • Adjusts net fee paid`,
       affectsStudentBalance: 'REFUND',
     };
   }
-  if (from === 'COLLEGE' && to === 'STUDENT') {
+  if (to === 'COLLEGE') {
     return {
-      categoryLabel: 'College Refund',
-      summaryHint: 'Refunded by College to Student • Adjusts net fee paid',
-      affectsStudentBalance: 'REFUND',
-    };
-  }
-  if (from === 'COLLEGE' && to === 'AMIGO') {
-    return {
-      categoryLabel: 'College Settlement',
-      summaryHint: 'Received by AMIGO from College • Tracked in AMIGO collections',
+      categoryLabel,
+      summaryHint: `Remitted by ${formatPaymentPartyLabel(from, fromName)} to College • Tracked under ${categoryLabel}`,
       affectsStudentBalance: 'NONE',
     };
   }
-  if (from === 'AGENT' && to === 'AMIGO') {
+  if (to === 'AGENT') {
     return {
-      categoryLabel: 'Agent Remittance',
-      summaryHint: 'Forwarded by Agent to AMIGO • Tracked in AMIGO collections',
+      categoryLabel,
+      summaryHint: `Collected/Paid to Agent from ${formatPaymentPartyLabel(from, fromName)} • Tracked under ${categoryLabel}`,
       affectsStudentBalance: 'NONE',
     };
   }
-  if (from === 'AGENT' && to === 'COLLEGE') {
+  if (to === 'AMIGO') {
     return {
-      categoryLabel: 'Agent → College Transfer',
-      summaryHint: 'Forwarded by Agent to College • Tracked in college payments',
-      affectsStudentBalance: 'NONE',
-    };
-  }
-  if (from === 'AGENT' && to === 'STUDENT') {
-    return {
-      categoryLabel: 'Agent Refund',
-      summaryHint: 'Refunded by Agent to Student • Adjusts net fee paid',
-      affectsStudentBalance: 'REFUND',
-    };
-  }
-  if (from === 'STUDENT' && to === 'STUDENT') {
-    return {
-      categoryLabel: 'Student → Student Transfer',
-      summaryHint: 'Internal student transfer/adjustment • Does not double-count net fee paid',
-      affectsStudentBalance: 'NONE',
-    };
-  }
-  if (from === 'COLLEGE' && to === 'COLLEGE') {
-    return {
-      categoryLabel: 'College → College Transfer',
-      summaryHint: 'Inter-college / institutional transfer • Tracked in ledger without altering student fee paid',
+      categoryLabel,
+      summaryHint: `Received by AMIGO from ${formatPaymentPartyLabel(from, fromName)} • Tracked under ${categoryLabel}`,
       affectsStudentBalance: 'NONE',
     };
   }
   return {
-    categoryLabel: `${formatPaymentPartyLabel(from, fromName)} → ${formatPaymentPartyLabel(to, toName)}`,
-    summaryHint:
-      from === 'OTHER' || to === 'OTHER'
-        ? `Custom individual transfer (${formatPaymentPartyLabel(from, fromName)} → ${formatPaymentPartyLabel(to, toName)})`
-        : 'Custom directional transfer',
-    affectsStudentBalance:
-      from === 'STUDENT' ? 'CREDIT' : to === 'STUDENT' ? 'REFUND' : 'NONE',
+    categoryLabel,
+    summaryHint: `${formatPaymentPartyLabel(from, fromName)} → ${formatPaymentPartyLabel(to, toName)}`,
+    affectsStudentBalance: 'NONE',
+  };
+}
+
+export interface CategorySummaryMetrics {
+  totalTransactions: number;
+  totalPaymentAmount: number;
+  totalAmountReceived: number;
+  receivedLabel: string;
+  totalAmountPaid: number;
+  paidLabel: string;
+  relevantPendingAmount: number | null;
+  pendingLabel: string;
+}
+
+export function calculateCategoryPaymentSummary(
+  payments: StudentPayment[],
+  selectedCategory: PaymentCategory | 'ALL',
+  targets: {
+    studentPayableFee: number;
+    collegePayableFee: number;
+    agentEntitledAmount: number;
+    overallStudentBalanceDue: number;
+  },
+): CategorySummaryMetrics {
+  const paidRows = payments.filter(
+    (p) => !p.paymentStatus || p.paymentStatus === 'PAID',
+  );
+
+  let totalPaymentAmount = 0;
+  let totalAmountReceived = 0;
+  let totalAmountPaid = 0;
+
+  for (const p of paidRows) {
+    const amount = Math.max(0, Number(p.amount || 0));
+    const from = normalizePaymentParty(p.paymentFrom, 'STUDENT');
+    const to = normalizePaymentParty(p.paymentTo, 'AMIGO');
+    totalPaymentAmount += amount;
+
+    if (selectedCategory === 'STUDENT_PAYMENT') {
+      if (from === 'STUDENT') totalAmountReceived += amount;
+      else totalAmountPaid += amount;
+    } else if (selectedCategory === 'COLLEGE_PAYMENT') {
+      if (to === 'COLLEGE') totalAmountPaid += amount;
+      else totalAmountReceived += amount;
+    } else if (selectedCategory === 'AGENT_COLLECTION') {
+      if (to === 'AGENT') totalAmountReceived += amount;
+      else totalAmountPaid += amount;
+    } else if (selectedCategory === 'AMIGO_COLLECTION') {
+      if (to === 'AMIGO') totalAmountReceived += amount;
+      else totalAmountPaid += amount;
+    } else {
+      // ALL: disjoint partition so Total Received + Total Paid === Total Payment Amount
+      if (to === 'AMIGO') {
+        totalAmountReceived += amount;
+      } else if (to === 'COLLEGE' || from === 'AMIGO') {
+        totalAmountPaid += amount;
+      } else if (to === 'AGENT' || from === 'STUDENT') {
+        totalAmountReceived += amount;
+      } else {
+        totalAmountPaid += amount;
+      }
+    }
+  }
+
+  if (selectedCategory === 'STUDENT_PAYMENT') {
+    const netStudentPaid = Math.max(0, totalAmountReceived - totalAmountPaid);
+    return {
+      totalTransactions: payments.length,
+      totalPaymentAmount,
+      totalAmountReceived,
+      receivedLabel: 'Received (From Student)',
+      totalAmountPaid,
+      paidLabel: 'Paid / Refunded',
+      relevantPendingAmount:
+        targets.studentPayableFee > 0
+          ? Math.max(0, targets.studentPayableFee - netStudentPaid)
+          : null,
+      pendingLabel: 'Student Fee Pending',
+    };
+  }
+
+  if (selectedCategory === 'COLLEGE_PAYMENT') {
+    const netCollegePaid = Math.max(0, totalAmountPaid - totalAmountReceived);
+    return {
+      totalTransactions: payments.length,
+      totalPaymentAmount,
+      totalAmountReceived,
+      receivedLabel: 'Received (From College / Other)',
+      totalAmountPaid,
+      paidLabel: 'Paid (To College)',
+      relevantPendingAmount:
+        targets.collegePayableFee > 0
+          ? Math.max(0, targets.collegePayableFee - netCollegePaid)
+          : null,
+      pendingLabel: 'College Payment Pending',
+    };
+  }
+
+  if (selectedCategory === 'AGENT_COLLECTION') {
+    const netAgentCollected = Math.max(0, totalAmountReceived - totalAmountPaid);
+    return {
+      totalTransactions: payments.length,
+      totalPaymentAmount,
+      totalAmountReceived,
+      receivedLabel: 'Collected by Agent',
+      totalAmountPaid,
+      paidLabel: 'Remitted / Paid Out',
+      relevantPendingAmount:
+        targets.agentEntitledAmount > 0
+          ? Math.max(0, targets.agentEntitledAmount - netAgentCollected)
+          : null,
+      pendingLabel: 'Agent Collection Pending',
+    };
+  }
+
+  if (selectedCategory === 'AMIGO_COLLECTION') {
+    const netAmigoCollected = Math.max(0, totalAmountReceived - totalAmountPaid);
+    return {
+      totalTransactions: payments.length,
+      totalPaymentAmount,
+      totalAmountReceived,
+      receivedLabel: 'Received by AMIGO',
+      totalAmountPaid,
+      paidLabel: 'Paid Out by AMIGO',
+      relevantPendingAmount:
+        targets.studentPayableFee > 0
+          ? Math.max(0, targets.studentPayableFee - netAmigoCollected)
+          : null,
+      pendingLabel: 'Remaining vs Payable Fee',
+    };
+  }
+
+  return {
+    totalTransactions: payments.length,
+    totalPaymentAmount,
+    totalAmountReceived,
+    receivedLabel: 'Total Received',
+    totalAmountPaid,
+    paidLabel: 'Total Paid Out',
+    relevantPendingAmount: targets.overallStudentBalanceDue,
+    pendingLabel: 'Student Balance Due',
   };
 }

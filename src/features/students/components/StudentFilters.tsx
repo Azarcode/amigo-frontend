@@ -10,6 +10,8 @@ import { useAcademicYears } from '@/features/education/hooks/useEducation';
 import { useBranchAccess } from '@/lib/constants/branches';
 import {
   AdmissionStatus,
+  FEE_YEAR_OPTIONS,
+  FeeYear,
   PaymentStatus,
   QueryStudentsParams,
 } from '../types/student.types';
@@ -91,7 +93,8 @@ export function StudentFilters({
       filters.assignedAgentId ||
       filters.collegePreferred ||
       filters.courseSelected ||
-      filters.academicYear,
+      filters.academicYear ||
+      filters.feeYear,
   );
 
   return (
@@ -254,6 +257,25 @@ export function StudentFilters({
           >
             <option value="">All Academic Years</option>
             {academicYears.map((yr) => (
+              <option key={yr} value={yr}>
+                {yr}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter students by fee year"
+            value={filters.feeYear || ''}
+            onChange={(e) =>
+              onFilterChange({
+                feeYear: (e.target.value as FeeYear) || undefined,
+                page: 1,
+              })
+            }
+            className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:ring-1 focus:ring-rose-500 focus:border-rose-500 focus:outline-none"
+          >
+            <option value="">All Fee Years</option>
+            {FEE_YEAR_OPTIONS.map((yr) => (
               <option key={yr} value={yr}>
                 {yr}
               </option>

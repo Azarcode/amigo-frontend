@@ -305,6 +305,17 @@ function formatCsvCell(value: unknown): string {
   return `"${safeStr.replace(/"/g, '""')}"`;
 }
 
+function formatLeadDocumentsForCsv(lead: Lead): string {
+  if (!lead.documents || lead.documents.length === 0) return '';
+  return lead.documents
+    .map((doc) => {
+      const copyLabel = doc.documentType === 'HARD_COPY' ? 'Hard Copy' : 'Soft Copy';
+      const statusLabel = doc.status === 'SUBMITTED' ? 'Submitted' : 'Pending';
+      return `${doc.documentName} (${copyLabel} - ${statusLabel})`;
+    })
+    .join(', ');
+}
+
 export function buildLeadCsvRow(lead: Lead): (string | number | RawFormulaTextCell)[] {
   return [
     lead.serialNumber ? `LD-${lead.serialNumber}` : lead.id,
@@ -339,7 +350,7 @@ export function buildLeadCsvRow(lead: Lead): (string | number | RawFormulaTextCe
     formatExcelDateTime(lead.nextFollowUp),
     lead.followUpPriority || '',
     lead.applicationStatus || '',
-    lead.documentsPending || '',
+    formatLeadDocumentsForCsv(lead),
     lead.feeDiscussion || '',
     formatExcelDate(lead.collegeVisitDate),
     formatExcelDate(lead.admissionDeadline),

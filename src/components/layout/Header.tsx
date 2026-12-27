@@ -21,9 +21,10 @@ export function Header() {
     if (pathname.startsWith('/leads/')) return 'Enquiry File';
     if (pathname.startsWith('/leads')) return 'Enquiries & Leads';
     if (pathname.startsWith('/admissions')) return 'Admissions & Enrolment';
+    if (pathname.startsWith('/colleges') || pathname.startsWith('/fees/structures')) return 'College & Course Management';
+    if (pathname.startsWith('/fees/agent-collections')) return 'Agent Collection';
     if (pathname.startsWith('/fees/tracking')) return 'Student Fee Tracking';
-    if (pathname.startsWith('/fees/structures')) return 'College Fee Structure';
-    if (pathname.startsWith('/agents')) return 'Agent Partners & Commissions';
+    if (pathname.startsWith('/referrals') || pathname.startsWith('/agents')) return 'Referrals';
     if (pathname.startsWith('/document-tracking') || pathname.startsWith('/couriers')) return 'Document Tracking';
     if (pathname.startsWith('/documents')) return 'Documents';
     if (pathname.startsWith('/notifications')) return 'Entrance Exams & Notifications';

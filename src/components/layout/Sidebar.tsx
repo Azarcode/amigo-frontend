@@ -168,7 +168,25 @@ export function Sidebar() {
               </Link>
             )}
 
-            {/* 5. Fee Management (College Fee Structure) */}
+            {/* 4. College & Course Management */}
+            {hasFeature('fees') && (
+              <Link
+                href="/colleges"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/colleges')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Building2
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/colleges') ? 'text-rose-400' : 'text-slate-400')}
+                />
+                <span className="truncate">College &amp; Course Mgmt</span>
+              </Link>
+            )}
+
+            {/* 5. Fee Management */}
             {hasFeature('fees') && (
               <div>
                 <button
@@ -197,16 +215,16 @@ export function Sidebar() {
                 {feesOpen && (
                   <div className="pl-6 pt-1 space-y-1">
                     <Link
-                      href="/fees/structures"
+                      href="/fees/agent-collections"
                       className={cn(
                         'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
-                        pathname.startsWith('/fees/structures')
+                        pathname.startsWith('/fees/agent-collections')
                           ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
                           : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
                       )}
                     >
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                      <span className="truncate">College Fee Structure</span>
+                      <Wallet className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      <span className="truncate">Agent Collection</span>
                     </Link>
                     <Link
                       href="/fees/tracking"
@@ -225,21 +243,21 @@ export function Sidebar() {
               </div>
             )}
 
-            {/* 6. Agent Partners */}
+            {/* 6. Referrals */}
             {hasFeature('agents') && (
               <Link
-                href="/agents"
+                href="/referrals"
                 className={cn(
                   'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                  pathname.startsWith('/agents')
+                  pathname.startsWith('/referrals') || pathname.startsWith('/agents')
                     ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
                 )}
               >
                 <Handshake
-                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/agents') ? 'text-rose-400' : 'text-slate-400')}
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/referrals') || pathname.startsWith('/agents') ? 'text-rose-400' : 'text-slate-400')}
                 />
-                <span className="truncate">Agent Partners</span>
+                <span className="truncate">Referrals</span>
               </Link>
             )}
 
@@ -335,21 +353,21 @@ export function Sidebar() {
               </Link>
             )}
 
-            {/* Agent Partners */}
+            {/* Referrals */}
             {hasFeature('agents') && (
               <Link
-                href="/agents"
+                href="/referrals"
                 className={cn(
                   'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
-                  pathname.startsWith('/agents')
+                  pathname.startsWith('/referrals') || pathname.startsWith('/agents')
                     ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
                 )}
               >
                 <Handshake
-                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/agents') ? 'text-rose-400' : 'text-slate-400')}
+                  className={cn('h-4 w-4 shrink-0', pathname.startsWith('/referrals') || pathname.startsWith('/agents') ? 'text-rose-400' : 'text-slate-400')}
                 />
-                <span className="truncate">Agent Partners</span>
+                <span className="truncate">Referrals</span>
               </Link>
             )}
           </>

@@ -10,11 +10,11 @@ import {
   BookOpen,
   User,
   Loader2,
-  Building2,
 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { useToast } from '@/components/common/Toast';
+import { CollegeCourseFields } from '@/features/education/components/CollegeCourseFields';
 import { useColleges, useFeeStructures } from '@/features/education/hooks/useEducation';
 import { Lead, StudyMode } from '@/features/leads/types/lead.types';
 import { getErrorMessage } from '@/lib/api/errors';
@@ -45,8 +45,12 @@ export function ConvertToStudentModal({
   const colleges = useMemo(() => collegesData?.data || [], [collegesData?.data]);
 
   const [selectedCollegeName, setSelectedCollegeName] = useState('');
+  const [selectedCourseName, setSelectedCourseName] = useState(lead.courseDemanded || '');
 
   useEffect(() => {
+    if (isOpen) {
+      setSelectedCourseName(lead.courseDemanded || '');
+    }
     const collegeHint = lead.preferredCollege || lead.areaPreferred;
     if (isOpen && collegeHint && colleges.length > 0) {
       const matched = colleges.find(
@@ -56,13 +60,13 @@ export function ConvertToStudentModal({
         setSelectedCollegeName(matched.name);
       }
     }
-  }, [isOpen, lead.preferredCollege, lead.areaPreferred, colleges]);
+  }, [isOpen, lead.preferredCollege, lead.areaPreferred, lead.courseDemanded, colleges]);
 
   const selectedCollege = colleges.find((c: any) => c.name === selectedCollegeName);
   const matchedStructure = findMatchingFeeStructure(
     feeStructures,
     selectedCollege?.name || selectedCollegeName,
-    lead.courseDemanded,
+    selectedCourseName || lead.courseDemanded,
     lead.academicYear,
   );
   const matchedStructureFee = calculateStructureTotalFee(matchedStructure);
@@ -80,7 +84,8 @@ export function ConvertToStudentModal({
         leadId: lead.id,
         name: lead.studentName,
         phone: lead.phoneNumber,
-        courseSelected: lead.courseDemanded || matchedStructure?.course?.name || undefined,
+        courseSelected:
+          selectedCourseName || lead.courseDemanded || matchedStructure?.course?.name || undefined,
         collegePreferred: selectedCollegeName || undefined,
         originalFee: autoFee,
         totalFee: autoFee,
@@ -231,24 +236,19 @@ export function ConvertToStudentModal({
               )}
             </div>
 
-            {/* Configured College Selection */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5 text-indigo-600" />
-                Assign Configured Partner College (Optional)
-              </label>
-              <select
-                value={selectedCollegeName}
-                onChange={(e) => setSelectedCollegeName(e.target.value)}
-                className="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 bg-white text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              >
-                <option value="">Select Configured College (or assign later)...</option>
-                {colleges.map((col: any) => (
-                  <option key={col.id} value={col.name}>
-                    {col.name}{col.city ? ` (${col.city})` : ''}
-                  </option>
-                ))}
-              </select>
+            {/* Configured College & Course Selection */}
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3">
+                <CollegeCourseFields
+                  collegeLabel="Assign Partner College (Optional)"
+                  courseLabel="Course"
+                  collegeValue={selectedCollegeName}
+                  courseValue={selectedCourseName}
+                  academicYear={lead.academicYear}
+                  onCollegeChange={(colName) => setSelectedCollegeName(colName)}
+                  onCourseChange={(crsName) => setSelectedCourseName(crsName)}
+                />
+              </div>
               {matchedStructure && (
                 <div className="p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-900 flex items-center justify-between">
                   <span>

@@ -7,9 +7,11 @@ import {
   ArrowLeft,
   Briefcase,
   Calendar,
+  CheckCircle2,
   Clock,
   Edit2,
   ExternalLink,
+  FileText,
   GraduationCap,
   History,
   MapPin,
@@ -173,18 +175,17 @@ export default function LeadDetailPage() {
                 <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Lead Source</td>
                 <td className="p-2 text-slate-800">
                   {lead.source}
-                  {lead.referredByAgent?.id ? (
+                  {(lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName) && (
                     <>
                       {' '}• Referred by{' '}
                       <Link
-                        href={`/agents/${lead.referredByAgent.id}`}
+                        href="/referrals"
                         className="font-semibold text-indigo-600 hover:underline"
                       >
-                        {lead.referredByAgent.name}
+                        {lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName}
                       </Link>
+                      {lead.referralType && ` (${lead.referralType})`}
                     </>
-                  ) : (
-                    lead.referredByAgentName && ` • Referred by ${lead.referredByAgentName}`
                   )}
                 </td>
               </tr>
@@ -311,7 +312,38 @@ export default function LeadDetailPage() {
           </table>
         </div>
 
-        {/* 5. Status History Audit Trail Table (if any) */}
+        {/* 5. Documents Checklist Table (Print View) */}
+        {lead.documents && lead.documents.length > 0 && (
+          <div className="overflow-hidden border border-slate-300 rounded">
+            <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-300 font-bold text-xs uppercase tracking-wider text-slate-800">
+              5. Submitted &amp; Pending Documents
+            </div>
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50">
+                  <th className="p-2 text-left font-semibold text-slate-600 border-r border-slate-200">Document Name</th>
+                  <th className="p-2 text-left font-semibold text-slate-600 border-r border-slate-200">Document Type</th>
+                  <th className="p-2 text-left font-semibold text-slate-600">Submission Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lead.documents.map((doc) => (
+                  <tr key={doc.id} className="border-b border-slate-200 last:border-b-0">
+                    <td className="p-2 font-medium text-slate-900 border-r border-slate-200">{doc.documentName}</td>
+                    <td className="p-2 text-slate-700 border-r border-slate-200">
+                      {doc.documentType === 'HARD_COPY' ? 'Hard Copy' : 'Soft Copy'}
+                    </td>
+                    <td className="p-2 font-semibold text-slate-800">
+                      {doc.status === 'SUBMITTED' ? 'Submitted' : 'Pending'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* 6. Status History Audit Trail Table (if any) */}
         {lead.statusHistory && lead.statusHistory.length > 0 && (
           <div className="overflow-hidden border border-slate-300 rounded">
             <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-300 font-bold text-xs uppercase tracking-wider text-slate-800">
@@ -470,10 +502,13 @@ export default function LeadDetailPage() {
                 </h1>
                 <LeadStatusBadge status={lead.leadStatus} size="md" />
                 <Badge variant="default" className="text-[11px]">{lead.source}</Badge>
-                {(lead.referredByAgent?.name || lead.referredByAgentName) && (
-                  <Badge variant="orange" className="text-[11px]">
-                    Referred by: {lead.referredByAgent?.name || lead.referredByAgentName}
-                  </Badge>
+                {(lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName) && (
+                  <Link href="/referrals">
+                    <Badge variant="orange" className="text-[11px] hover:opacity-90">
+                      Referred by: {lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName}
+                      {lead.referralType ? ` (${lead.referralType.charAt(0) + lead.referralType.slice(1).toLowerCase()})` : ''}
+                    </Badge>
+                  </Link>
                 )}
               </div>
 
@@ -851,12 +886,6 @@ export default function LeadDetailPage() {
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500 font-medium">Documents Pending</span>
-              <span className="font-medium text-slate-800 text-right">
-                {lead.documentsPending || '—'}
-              </span>
-            </div>
-            <div className="flex justify-between py-1 border-b border-slate-100">
               <span className="text-slate-500 font-medium">Fee Discussion</span>
               <span className="font-medium text-slate-800">
                 {lead.feeDiscussion || '—'}
@@ -917,6 +946,111 @@ export default function LeadDetailPage() {
                 {lead.remarks || 'No remarks recorded.'}
               </p>
             </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Documents & Referral Overview */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <Card className="border border-slate-200 lg:col-span-2">
+          <CardHeader className="py-3 px-4 border-b border-slate-100 bg-slate-50/40 flex flex-row items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-rose-600" />
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Documents
+              </CardTitle>
+            </div>
+            {lead.documents && lead.documents.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <Badge variant="success" size="sm">
+                  {lead.documents.filter((d) => d.status === 'SUBMITTED').length} Submitted
+                </Badge>
+                <Badge variant="warning" size="sm">
+                  {lead.documents.filter((d) => d.status === 'PENDING').length} Pending
+                </Badge>
+              </div>
+            )}
+          </CardHeader>
+          <CardContent className="p-0">
+            {!lead.documents || lead.documents.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-400">
+                No documents added for this enquiry yet. Click <span className="font-semibold text-slate-600">Edit Lead</span> to add documents.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {lead.documents.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-slate-50/70"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <CheckCircle2
+                        className={`h-4 w-4 shrink-0 ${
+                          doc.status === 'SUBMITTED' ? 'text-emerald-500' : 'text-amber-500'
+                        }`}
+                      />
+                      <span className="font-semibold text-slate-900 truncate">
+                        {doc.documentName}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Badge variant="default" size="sm">
+                        {doc.documentType === 'HARD_COPY' ? 'Hard Copy' : 'Soft Copy'}
+                      </Badge>
+                      <Badge
+                        variant={doc.status === 'SUBMITTED' ? 'success' : 'warning'}
+                        size="sm"
+                      >
+                        {doc.status === 'SUBMITTED' ? 'Submitted' : 'Pending'}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border border-slate-200">
+          <CardHeader className="py-3 px-4 border-b border-slate-100 bg-slate-50/40">
+            <div className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-indigo-600" />
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Referral Information
+              </CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="p-4 text-xs space-y-2.5">
+            {lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName ? (
+              <>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Referred By</span>
+                  <Badge variant="orange" size="sm">
+                    {lead.referralType
+                      ? lead.referralType.charAt(0) + lead.referralType.slice(1).toLowerCase()
+                      : 'Agent'}
+                  </Badge>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Referring Person</span>
+                  <span className="font-semibold text-slate-900">
+                    {lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName}
+                  </span>
+                </div>
+                <div className="pt-1">
+                  <Link
+                    href="/referrals"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:underline"
+                  >
+                    View all referrals <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <p className="text-slate-400 italic py-2">
+                No referral recorded for this enquiry.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -30,7 +30,7 @@ export const CRM_FEATURES: CrmFeatureDefinition[] = [
   { key: 'leads', label: 'Leads', group: 'CRM Modules' },
   { key: 'students', label: 'Student 360', group: 'CRM Modules' },
   { key: 'fees', label: 'Fee Management', group: 'CRM Modules' },
-  { key: 'agents', label: 'Agent Partners', group: 'CRM Modules' },
+  { key: 'agents', label: 'Referrals', group: 'CRM Modules' },
   { key: 'documents', label: 'Documents', group: 'CRM Modules' },
   { key: 'document_tracking', label: 'Document Tracking', group: 'CRM Modules' },
   { key: 'office_reception', label: 'Office & Reception', group: 'Office Activities' },
@@ -133,8 +133,22 @@ export function getRequiredFeatureForPath(pathname: string): FeatureKey | null {
   ) {
     return 'students';
   }
-  if (pathname === '/fees' || pathname.startsWith('/fees/')) return 'fees';
-  if (pathname === '/agents' || pathname.startsWith('/agents/')) return 'agents';
+  if (
+    pathname === '/fees' ||
+    pathname.startsWith('/fees/') ||
+    pathname === '/colleges' ||
+    pathname.startsWith('/colleges/')
+  ) {
+    return 'fees';
+  }
+  if (
+    pathname === '/referrals' ||
+    pathname.startsWith('/referrals/') ||
+    pathname === '/agents' ||
+    pathname.startsWith('/agents/')
+  ) {
+    return 'agents';
+  }
   if (pathname === '/documents' || pathname.startsWith('/documents/')) return 'documents';
   if (
     pathname === '/document-tracking' ||

@@ -36,7 +36,9 @@ import { StatusTrackingTab } from '@/features/students/components/StatusTracking
 import { ActivityTab } from '@/features/students/components/ActivityTab';
 import { UpdateStatusModal } from '@/features/students/components/UpdateStatusModal';
 import { EntityRemindersCard } from '@/features/education/components/EntityRemindersCard';
+import { useFeeStructures } from '@/features/education/hooks/useEducation';
 import { useDeleteStudent, useReassignStudentAdmins, useStudent } from '@/features/students/hooks/useStudents';
+import { calculateStructureTotalFee, findMatchingFeeStructure } from '@/features/students/utils/feeStructure';
 import { getErrorMessage } from '@/lib/api/errors';
 
 export default function StudentDetailPage() {
@@ -53,6 +55,7 @@ export default function StudentDetailPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const { data: student, isLoading, isError } = useStudent(params.id);
+  const { data: feeStructures } = useFeeStructures();
   const reassignAdminsMutation = useReassignStudentAdmins();
   const deleteStudentMutation = useDeleteStudent();
 
@@ -405,16 +408,37 @@ export default function StudentDetailPage() {
         />
       )}
 
-      {isPaymentModalOpen && (
-        <RecordPaymentModal
-          isOpen={isPaymentModalOpen}
-          onClose={() => setIsPaymentModalOpen(false)}
-          studentId={student.id}
-          totalFee={student.totalFee}
-          remainingBalance={student.feeBalance}
-          existingPayments={student.payments || []}
-        />
-      )}
+      {isPaymentModalOpen && (() => {
+        const matchedStructure = findMatchingFeeStructure(
+          feeStructures,
+          student.collegePreferred,
+          student.courseSelected,
+          student.academicYear,
+        );
+        const structureTotal = calculateStructureTotalFee(matchedStructure);
+        const discount = Math.max(0, Number(student.discountAmount || 0));
+        const gross =
+          structureTotal > 0 && (student.originalFee ?? 0) === 0 && student.totalFee === 0
+            ? structureTotal
+            : (student.originalFee ?? 0) > 0
+              ? Number(student.originalFee || 0)
+              : Number(student.totalFee || 0) + discount;
+        const effectiveTotal = Math.max(0, gross - discount);
+        const remaining = Math.max(0, effectiveTotal - Number(student.feePaid || 0));
+
+        return (
+          <RecordPaymentModal
+            isOpen={isPaymentModalOpen}
+            onClose={() => setIsPaymentModalOpen(false)}
+            studentId={student.id}
+            student={student}
+            matchedCollegeName={matchedStructure?.college?.name}
+            totalFee={effectiveTotal}
+            remainingBalance={remaining}
+            existingPayments={student.payments || []}
+          />
+        );
+      })()}
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

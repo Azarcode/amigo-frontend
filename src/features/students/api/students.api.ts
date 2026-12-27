@@ -3,6 +3,7 @@ import {
   AddActivityDto,
   ConfirmDocumentUploadDto,
   ConvertLeadDto,
+  CreateManualStudentDto,
   CreateDocumentPresignedUrlDto,
   PaginatedStudentsResponse,
   QueryStudentsParams,
@@ -22,6 +23,11 @@ import {
 export const studentsApi = {
   async convertLead(dto: ConvertLeadDto): Promise<Student> {
     const response = await apiClient.post<Student>('/students/convert-lead', dto);
+    return response.data;
+  },
+
+  async createStudent(dto: CreateManualStudentDto): Promise<Student> {
+    const response = await apiClient.post<Student>('/students', dto);
     return response.data;
   },
 
@@ -121,10 +127,9 @@ export const studentsApi = {
     return response.data;
   },
 
-  async deletePayment(studentId: string, paymentId: string, reason: string): Promise<Student> {
+  async deletePayment(studentId: string, paymentId: string): Promise<Student> {
     const response = await apiClient.delete<Student>(
       `/students/${studentId}/payments/${paymentId}`,
-      { data: { reason } },
     );
     return response.data;
   },

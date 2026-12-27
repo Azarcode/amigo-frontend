@@ -6,8 +6,12 @@ import {
   Lead,
   LeadCsvImportConfirmResult,
   LeadCsvImportPreviewResult,
+  LeadReferralItem,
   QueryLeadsDto,
+  QueryReferralsParams,
   QueryStaffPerformanceParams,
+  ReferralPersonRef,
+  ReferralType,
   StaffPerformanceResult,
   UpdateLeadDto,
   UpdateLeadStatusDto,
@@ -110,6 +114,20 @@ export const leadsApi = {
         },
       },
     );
+    return response.data;
+  },
+
+  async getReferralPersons(type?: ReferralType): Promise<ReferralPersonRef[]> {
+    const response = await apiClient.get<ReferralPersonRef[]>('/leads/referrals/persons', {
+      params: type ? { type } : undefined,
+    });
+    return response.data;
+  },
+
+  async getReferrals(params?: QueryReferralsParams): Promise<PaginatedResult<LeadReferralItem>> {
+    const response = await apiClient.get<PaginatedResult<LeadReferralItem>>('/leads/referrals', {
+      params,
+    });
     return response.data;
   },
 };

@@ -3,7 +3,9 @@ import { leadsApi } from '../api/leads.api';
 import {
   CreateLeadDto,
   QueryLeadsDto,
+  QueryReferralsParams,
   QueryStaffPerformanceParams,
+  ReferralType,
   UpdateLeadDto,
   UpdateLeadStatusDto,
 } from '../types/lead.types';
@@ -20,6 +22,10 @@ export const LEAD_QUERY_KEYS = {
     [...LEAD_QUERY_KEYS.all, 'reminders', params] as const,
   staffPerformance: (params?: QueryStaffPerformanceParams) =>
     [...LEAD_QUERY_KEYS.all, 'staff-performance', params] as const,
+  referralPersons: (type?: ReferralType) =>
+    [...LEAD_QUERY_KEYS.all, 'referral-persons', type ?? 'ALL'] as const,
+  referrals: (params?: QueryReferralsParams) =>
+    [...LEAD_QUERY_KEYS.all, 'referrals', params] as const,
 };
 
 export function useLeads(params?: QueryLeadsDto, options?: { enabled?: boolean }) {
@@ -187,6 +193,34 @@ export function useConfirmLeadCsvImport() {
       queryClient.invalidateQueries({ queryKey: ['education', 'academic-years'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
+    },
+  });
+}
+
+export function useReferralPersons(type?: ReferralType, options?: { enabled?: boolean }) {
+  const hasToken = typeof window !== 'undefined' && tokenStorage.has();
+
+  return useQuery({
+    queryKey: LEAD_QUERY_KEYS.referralPersons(type),
+    queryFn: () => leadsApi.getReferralPersons(type),
+    enabled: hasToken && (options?.enabled ?? true),
+    retry: (failureCount, error) => {
+      if (isAuthError(error)) return false;
+      return failureCount < 2;
+    },
+  });
+}
+
+export function useReferrals(params?: QueryReferralsParams, options?: { enabled?: boolean }) {
+  const hasToken = typeof window !== 'undefined' && tokenStorage.has();
+
+  return useQuery({
+    queryKey: LEAD_QUERY_KEYS.referrals(params),
+    queryFn: () => leadsApi.getReferrals(params),
+    enabled: hasToken && (options?.enabled ?? true),
+    retry: (failureCount, error) => {
+      if (isAuthError(error)) return false;
+      return failureCount < 2;
     },
   });
 }

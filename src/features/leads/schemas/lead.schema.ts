@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+export const leadDocumentCopyTypeEnum = z.enum(['SOFT_COPY', 'HARD_COPY']);
+export const leadDocumentSubmissionStatusEnum = z.enum(['SUBMITTED', 'PENDING']);
+export const referralTypeEnum = z.enum(['AGENT', 'STAFF', 'OTHER']);
+
+export const leadDocumentItemSchema = z.object({
+  documentName: z.string().trim().min(1, 'Document name is required'),
+  documentType: leadDocumentCopyTypeEnum,
+  status: leadDocumentSubmissionStatusEnum,
+});
+
 export const sectorEnum = z.enum(['EDUCATION', 'JOBS']);
 
 export const leadStatusEnum = z.enum([
@@ -83,7 +93,7 @@ export const createLeadSchema = z.object({
   callOutcome: z.string().trim().optional().or(z.literal('')),
   followUpPriority: z.string().trim().optional().or(z.literal('')),
   applicationStatus: z.string().trim().optional().or(z.literal('')),
-  documentsPending: z.string().trim().optional().or(z.literal('')),
+  documents: z.array(leadDocumentItemSchema).optional(),
   feeDiscussion: z.string().trim().optional().or(z.literal('')),
   collegeVisitDate: z.string().optional().or(z.literal('')),
   admissionDeadline: z.string().optional().or(z.literal('')),
@@ -107,6 +117,9 @@ export const createLeadSchema = z.object({
   calledById: z.string().trim().optional().or(z.literal('')),
   referredByAgentId: z.string().trim().optional().or(z.literal('')),
   referredByAgentName: z.string().trim().optional().or(z.literal('')),
+  referralType: referralTypeEnum.optional().or(z.literal('')),
+  referralPersonId: z.string().trim().optional().or(z.literal('')),
+  referralPersonName: z.string().trim().optional().or(z.literal('')),
   branch: z.string().trim().optional().or(z.literal('')),
   adminIds: z.array(z.string()).optional(),
   remarks: z.string().trim().optional().or(z.literal('')),

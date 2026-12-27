@@ -24,10 +24,21 @@ import { Textarea } from '@/components/common/Textarea';
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useUsers } from '@/features/users/hooks/useUsers';
-import { useAgents, useAcademicYears } from '@/features/education/hooks/useEducation';
+import { useAcademicYears } from '@/features/education/hooks/useEducation';
+import { CollegeCourseFields } from '@/features/education/components/CollegeCourseFields';
 import { useCreateLead, useUpdateLead } from '../hooks/useLeads';
 import { CreateLeadFormData, createLeadSchema } from '../schemas/lead.schema';
-import { Gender, Lead, LeadSource, LeadStatus, StudyMode } from '../types/lead.types';
+import {
+  Gender,
+  Lead,
+  LeadDocumentInput,
+  LeadSource,
+  LeadStatus,
+  ReferralType,
+  StudyMode,
+} from '../types/lead.types';
+import { LeadDocumentsSection } from './LeadDocumentsSection';
+import { LeadReferralSection } from './LeadReferralSection';
 import {
   LEAD_ALL_STATUS_OPTIONS,
   LEAD_APPLICATION_STATUS_OPTIONS,
@@ -83,34 +94,36 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
   const { data: usersData, isLoading: isLoadingUsers } = useUsers(
     isPrivileged ? { limit: 100 } : undefined,
   );
-  const { data: agentsList, isLoading: isLoadingAgents } = useAgents({ status: 'ACTIVE' });
   const { academicYears } = useAcademicYears([initialData?.academicYear]);
   const createLeadMutation = useCreateLead();
   const updateLeadMutation = useUpdateLead();
 
-  const agentOptions = useMemo(() => {
-    const base = (agentsList || []).map((ag: any) => ({
-      label: ag.name,
-      value: ag.id,
-      subLabel: [ag.phone, ag.city].filter(Boolean).join(' • ') || undefined,
-      badge: ag.branch || undefined,
-    }));
+  const [documentsList, setDocumentsList] = useState<LeadDocumentInput[]>(() =>
+    (initialData?.documents || []).map((doc) => ({
+      documentName: doc.documentName,
+      documentType: doc.documentType,
+      status: doc.status,
+    })),
+  );
+  const [documentsError, setDocumentsError] = useState<string | undefined>(undefined);
 
-    if (
-      isEditing &&
-      initialData?.referredByAgent?.id &&
-      !base.some((opt) => opt.value === initialData.referredByAgent!.id)
-    ) {
-      base.unshift({
-        label: initialData.referredByAgent.name,
-        value: initialData.referredByAgent.id,
-        subLabel: undefined,
-        badge: initialData.referredByAgent.branch || undefined,
-      });
-    }
-
-    return base;
-  }, [agentsList, isEditing, initialData]);
+  const initialReferralType: ReferralType | '' =
+    initialData?.referralType ||
+    (initialData?.referredByAgent?.name || initialData?.referredByAgentName ? 'AGENT' : '');
+  const [referralInfo, setReferralInfo] = useState<{
+    referralType: ReferralType | '';
+    referralPersonId: string;
+    referralPersonName: string;
+  }>({
+    referralType: initialReferralType,
+    referralPersonId: initialData?.referralPersonId || initialData?.referralPerson?.id || '',
+    referralPersonName:
+      initialData?.referralPerson?.name ||
+      initialData?.referredByAgent?.name ||
+      initialData?.referredByAgentName ||
+      '',
+  });
+  const [referralError, setReferralError] = useState<string | undefined>(undefined);
 
   const staffOptions =
     usersData?.data
@@ -196,7 +209,6 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
       callOutcome: initialData?.callOutcome || '',
       followUpPriority: initialData?.followUpPriority || '',
       applicationStatus: initialData?.applicationStatus || '',
-      documentsPending: initialData?.documentsPending || '',
       feeDiscussion: initialData?.feeDiscussion || '',
       collegeVisitDate: formatDateForInput(initialData?.collegeVisitDate),
       admissionDeadline: formatDateForInput(initialData?.admissionDeadline),
@@ -217,10 +229,6 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
 
       feedback: initialData?.feedback || '',
       calledById: isEditing ? (initialData?.calledById || '') : '',
-      referredByAgentId:
-        initialData?.referredByAgentId || initialData?.referredByAgent?.id || '',
-      referredByAgentName:
-        initialData?.referredByAgent?.name || initialData?.referredByAgentName || '',
       branch: initialData?.branch || defaultBranch,
       adminIds: isEditing ? initialAdminIds : [],
       remarks: initialData?.remarks || '',
@@ -236,8 +244,62 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
 
   const onSubmit = async (data: CreateLeadFormData) => {
     setErrorMsg(null);
+    setDocumentsError(undefined);
+    setReferralError(undefined);
+
+    const hasBlankDocument = documentsList.some((doc) => !doc.documentName.trim());
+    if (hasBlankDocument) {
+      const msg = 'Please enter a Document Name for every added document row or remove empty rows.';
+      setDocumentsError(msg);
+      setErrorMsg(msg);
+      return;
+    }
+
+    if (referralInfo.referralType) {
+      const hasPerson =
+        Boolean(referralInfo.referralPersonId.trim()) ||
+        Boolean(referralInfo.referralPersonName.trim());
+      if (!hasPerson) {
+        const msg = 'Please select an existing referring person or enter a name.';
+        setReferralError(msg);
+        setErrorMsg(msg);
+        return;
+      }
+    }
+
     try {
-      const selectedAgentId = data.referredByAgentId?.trim() || '';
+      const cleanedDocuments = documentsList.map((doc) => ({
+        documentName: doc.documentName.trim(),
+        documentType: doc.documentType,
+        status: doc.status,
+      }));
+
+      const referralPayload = referralInfo.referralType
+        ? {
+            referralType: referralInfo.referralType as ReferralType,
+            referralPersonId: referralInfo.referralPersonId.trim() || null,
+            referralPersonName: referralInfo.referralPersonId.trim()
+              ? null
+              : referralInfo.referralPersonName.trim() || null,
+            referredByAgentId: undefined,
+            referredByAgentName: undefined,
+          }
+        : isEditing
+          ? {
+              referralType: null,
+              referralPersonId: null,
+              referralPersonName: null,
+              referredByAgentId: undefined,
+              referredByAgentName: undefined,
+            }
+          : {
+              referralType: undefined,
+              referralPersonId: undefined,
+              referralPersonName: undefined,
+              referredByAgentId: undefined,
+              referredByAgentName: undefined,
+            };
+
       const basePayload = {
         ...data,
         parentPhone: data.parentPhone?.trim() || undefined,
@@ -255,7 +317,7 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
         callOutcome: data.callOutcome?.trim() || undefined,
         followUpPriority: data.followUpPriority?.trim() || undefined,
         applicationStatus: data.applicationStatus?.trim() || undefined,
-        documentsPending: data.documentsPending?.trim() || undefined,
+        documents: isEditing || cleanedDocuments.length > 0 ? cleanedDocuments : undefined,
         feeDiscussion: data.feeDiscussion?.trim() || undefined,
         collegeVisitDate: data.collegeVisitDate
           ? new Date(data.collegeVisitDate).toISOString()
@@ -276,12 +338,7 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
         source: data.source ? (data.source as LeadSource) : undefined,
         leadStatus: (data.leadStatus as LeadStatus) || 'NEW',
         branch: data.branch || defaultBranch,
-        referredByAgentId: isEditing
-          ? selectedAgentId || initialData?.referredByAgentId
-            ? selectedAgentId
-            : undefined
-          : selectedAgentId || undefined,
-        referredByAgentName: undefined,
+        ...referralPayload,
         previousFollowUp: data.previousFollowUp
           ? new Date(data.previousFollowUp).toISOString()
           : undefined,
@@ -570,18 +627,20 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              <Input
-                label="Interested Course"
-                placeholder="e.g. B.Com, BCA, MBA"
-                error={errors.courseDemanded?.message}
-                {...register('courseDemanded')}
-              />
-
-              <Input
-                label="Preferred College"
-                placeholder="e.g. Christ University, Yenepoya"
-                error={errors.preferredCollege?.message}
-                {...register('preferredCollege')}
+              <CollegeCourseFields
+                collegeLabel="Preferred College"
+                courseLabel="Interested Course"
+                collegeValue={watch('preferredCollege') || ''}
+                courseValue={watch('courseDemanded') || ''}
+                academicYear={watch('academicYear')}
+                onCollegeChange={(colName) =>
+                  setValue('preferredCollege', colName, { shouldDirty: true })
+                }
+                onCourseChange={(crsName) =>
+                  setValue('courseDemanded', crsName, { shouldDirty: true })
+                }
+                collegeError={errors.preferredCollege?.message}
+                courseError={errors.courseDemanded?.message}
               />
 
               <Input
@@ -992,25 +1051,6 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
 
             <Controller
               control={control}
-              name="referredByAgentId"
-              render={({ field }) => (
-                <SearchableSelect
-                  label="Agent Partner (Optional)"
-                  options={agentOptions}
-                  value={field.value || ''}
-                  onChange={field.onChange}
-                  allowUnassigned
-                  unassignedLabel="No Agent"
-                  isLoading={isLoadingAgents}
-                  placeholder="Select an agent..."
-                  searchPlaceholder="Search agent by name, phone, or location..."
-                  error={errors.referredByAgentId?.message}
-                />
-              )}
-            />
-
-            <Controller
-              control={control}
               name="previousFollowUp"
               render={({ field }) => (
                 <DatePicker
@@ -1064,13 +1104,6 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
                 ...LEAD_APPLICATION_STATUS_OPTIONS.map((v) => ({ label: v, value: v })),
               ]}
               {...register('applicationStatus')}
-            />
-
-            <Input
-              label="Documents Pending"
-              placeholder="e.g. TC, 12th Marksheet, ID Proof"
-              error={errors.documentsPending?.message}
-              {...register('documentsPending')}
             />
 
             <Select
@@ -1196,25 +1229,6 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
 
             <Controller
               control={control}
-              name="referredByAgentId"
-              render={({ field }) => (
-                <SearchableSelect
-                  label="Agent (Optional)"
-                  options={agentOptions}
-                  value={field.value || ''}
-                  onChange={field.onChange}
-                  allowUnassigned
-                  unassignedLabel="No Agent"
-                  isLoading={isLoadingAgents}
-                  placeholder="Select an agent..."
-                  searchPlaceholder="Search agent by name, phone, or location..."
-                  error={errors.referredByAgentId?.message}
-                />
-              )}
-            />
-
-            <Controller
-              control={control}
               name="previousFollowUp"
               render={({ field }) => (
                 <DatePicker
@@ -1259,6 +1273,33 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
           </div>
         </div>
       )}
+
+      {/* Documents Section */}
+      <LeadDocumentsSection
+        documents={documentsList}
+        onChange={(next) => {
+          setDocumentsList(next);
+          if (documentsError) setDocumentsError(undefined);
+        }}
+        validationError={documentsError}
+      />
+
+      {/* Referral Information Section */}
+      <LeadReferralSection
+        referralType={referralInfo.referralType}
+        referralPersonId={referralInfo.referralPersonId}
+        referralPersonName={referralInfo.referralPersonName}
+        initialPersonLabel={
+          initialData?.referralPerson?.name ||
+          initialData?.referredByAgent?.name ||
+          initialData?.referredByAgentName
+        }
+        onChange={(next) => {
+          setReferralInfo(next);
+          if (referralError) setReferralError(undefined);
+        }}
+        error={referralError}
+      />
 
       {/* Action Footer */}
       <div className="flex items-center justify-end gap-3 pt-3">

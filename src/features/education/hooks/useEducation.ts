@@ -89,6 +89,20 @@ export function useFeeTracking(params?: Record<string, any>) {
   });
 }
 
+export function useAgentCollections(params?: {
+  search?: string;
+  agentId?: string;
+  branch?: string;
+  college?: string;
+  course?: string;
+  collectionStatus?: string;
+}) {
+  return useQuery({
+    queryKey: ['education', 'agent-collections', params],
+    queryFn: () => educationApi.getAgentCollections(params),
+  });
+}
+
 export function useUpdateFeeStructure() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -45,6 +45,58 @@ export interface AssignedStaff {
   role: Role;
 }
 
+export type LeadDocumentCopyType = 'SOFT_COPY' | 'HARD_COPY';
+export type LeadDocumentSubmissionStatus = 'SUBMITTED' | 'PENDING';
+export type ReferralType = 'AGENT' | 'STAFF' | 'OTHER';
+
+export interface LeadDocumentItem {
+  id: string;
+  leadId: string;
+  documentName: string;
+  documentType: LeadDocumentCopyType;
+  status: LeadDocumentSubmissionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeadDocumentInput {
+  documentName: string;
+  documentType: LeadDocumentCopyType;
+  status: LeadDocumentSubmissionStatus;
+}
+
+export interface ReferralPersonRef {
+  id: string;
+  name: string;
+  referralType: ReferralType;
+  branch?: string | null;
+  leadsCount?: number;
+}
+
+export interface LeadReferralItem {
+  leadId: string;
+  leadCode: string;
+  serialNumber: number;
+  studentName: string;
+  phoneNumber: string;
+  referralType: ReferralType;
+  referringPersonId: string;
+  referringPersonName: string;
+  enquiryDate: string;
+  branch: string | null;
+  leadStatus: string;
+  courseDemanded: string | null;
+}
+
+export interface QueryReferralsParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  referralType?: ReferralType;
+  referralPersonId?: string;
+  branch?: string;
+}
+
 export interface LeadStatusHistoryItem {
   id: string;
   fromStatus: LeadStatus;
@@ -87,7 +139,7 @@ export interface Lead {
   callOutcome?: string | null;
   followUpPriority?: string | null;
   applicationStatus?: string | null;
-  documentsPending?: string | null;
+  documents?: LeadDocumentItem[];
   feeDiscussion?: string | null;
   collegeVisitDate?: string | null;
   admissionDeadline?: string | null;
@@ -117,6 +169,9 @@ export interface Lead {
     agencyName?: string | null;
     branch?: string | null;
   } | null;
+  referralType?: ReferralType | null;
+  referralPersonId?: string | null;
+  referralPerson?: ReferralPersonRef | null;
   branch?: string | null;
   createdById?: string | null;
   createdByRole?: Role | null;
@@ -175,7 +230,7 @@ export interface CreateLeadDto {
   callOutcome?: string;
   followUpPriority?: string;
   applicationStatus?: string;
-  documentsPending?: string;
+  documents?: LeadDocumentInput[];
   feeDiscussion?: string;
   collegeVisitDate?: string;
   admissionDeadline?: string;
@@ -199,6 +254,9 @@ export interface CreateLeadDto {
   calledById?: string;
   referredByAgentId?: string;
   referredByAgentName?: string;
+  referralType?: ReferralType | null;
+  referralPersonId?: string | null;
+  referralPersonName?: string | null;
   branch?: string;
   adminIds?: string[];
   remarks?: string;
@@ -237,7 +295,7 @@ export interface UpdateLeadDto {
   callOutcome?: string;
   followUpPriority?: string;
   applicationStatus?: string;
-  documentsPending?: string;
+  documents?: LeadDocumentInput[];
   feeDiscussion?: string;
   collegeVisitDate?: string;
   admissionDeadline?: string;
@@ -261,6 +319,9 @@ export interface UpdateLeadDto {
   calledById?: string;
   referredByAgentId?: string;
   referredByAgentName?: string;
+  referralType?: ReferralType | null;
+  referralPersonId?: string | null;
+  referralPersonName?: string | null;
   branch?: string;
   adminIds?: string[];
   remarks?: string;
@@ -281,6 +342,9 @@ export interface QueryLeadsParams {
   assignedCounsellor?: string;
   referredByAgentId?: string;
   referredByAgentName?: string;
+  referralType?: ReferralType | null;
+  referralPersonId?: string | null;
+  referralPersonName?: string | null;
   branch?: string;
   academicYear?: string;
   search?: string;

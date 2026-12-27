@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Download, GraduationCap, Printer } from 'lucide-react';
+import { Download, GraduationCap, Printer, UserPlus } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Card, CardContent } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -10,6 +10,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { TableSkeleton } from '@/components/common/Skeleton';
 import { useToast } from '@/components/common/Toast';
 import { studentsApi } from '@/features/students/api/students.api';
+import { AddStudentModal } from '@/features/students/components/AddStudentModal';
 import { StudentFilters } from '@/features/students/components/StudentFilters';
 import { StudentTable } from '@/features/students/components/StudentTable';
 import { useDeleteStudent, useStudents } from '@/features/students/hooks/useStudents';
@@ -20,6 +21,7 @@ import { exportToCsv, formatDate } from '@/lib/utils';
 export default function StudentsPage() {
   const toast = useToast();
   const [isExporting, setIsExporting] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
   const [filters, setFilters] = useState<QueryStudentsParams>({
     page: 1,
@@ -62,6 +64,8 @@ export default function StudentsPage() {
       collegePreferred: undefined,
       courseSelected: undefined,
       studyMode: undefined,
+      academicYear: undefined,
+      feeYear: undefined,
       branch: undefined,
     });
   };
@@ -208,11 +212,25 @@ export default function StudentsPage() {
           </Button>
 
           <Link href="/leads">
-            <Button size="sm" className="h-10 px-4 text-sm font-semibold rounded-xl shadow-xs bg-rose-600 hover:bg-rose-700 text-white">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 px-4 text-sm font-medium rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50"
+            >
               <GraduationCap className="h-4 w-4 mr-1.5" />
               Convert from Leads
             </Button>
           </Link>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setIsAddModalOpen(true)}
+            className="h-10 px-4 text-sm font-semibold rounded-xl shadow-xs bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+          >
+            <UserPlus className="h-4 w-4 mr-1.5" />
+            Add Student
+          </Button>
         </div>
       </div>
 
@@ -261,6 +279,12 @@ export default function StudentsPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      {/* Manual Entry Modal */}
+      <AddStudentModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+      />
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

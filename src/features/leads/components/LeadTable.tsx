@@ -241,12 +241,12 @@ export function LeadTable({
                     <Badge variant="default" size="sm">
                       {lead.source}
                     </Badge>
-                    {(lead.referredByAgent?.name || lead.referredByAgentName) && (
+                    {(lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName) && (
                       <span
-                        className="text-[11px] text-indigo-700 font-medium truncate max-w-[130px]"
-                        title={`Referred by ${lead.referredByAgent?.name || lead.referredByAgentName}`}
+                        className="text-[11px] text-indigo-700 font-medium truncate max-w-[140px]"
+                        title={`Referred by ${lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName}${lead.referralType ? ` (${lead.referralType})` : ''}`}
                       >
-                        Ref: {lead.referredByAgent?.name || lead.referredByAgentName}
+                        Ref: {lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName}
                       </span>
                     )}
                   </div>

@@ -119,6 +119,49 @@ export const educationApi = {
     const res = await apiClient.delete<any>(`/education/fee-structures/${id}`);
     return res.data;
   },
+  getAgentCollections: async (params?: {
+    search?: string;
+    agentId?: string;
+    branch?: string;
+    college?: string;
+    course?: string;
+    collectionStatus?: string;
+  }) => {
+    const res = await apiClient.get<{
+      overview: {
+        totalAgentCollectionAmount: number;
+        totalAmountCollected: number;
+        totalPendingCollection: number;
+        numberOfAgents: number;
+        numberOfReferredStudents: number;
+      };
+      agents: Array<{
+        agentId: string;
+        agentName: string;
+        branch: string | null;
+        studentsReferredCount: number;
+        totalAgentCollectionAmount: number;
+        amountCollected: number;
+        remainingAmountPending: number;
+        students: Array<{
+          studentRecordId: string;
+          studentId: string;
+          leadId: string | null;
+          leadCode: string | null;
+          studentName: string;
+          branch: string | null;
+          college: string | null;
+          course: string | null;
+          totalAgentCollectionAmount: number;
+          amountCollected: number;
+          remainingAmount: number;
+          collectionStatus: 'COLLECTED' | 'PARTIALLY_COLLECTED' | 'PENDING';
+        }>;
+      }>;
+      agentOptions: Array<{ id: string; name: string; branch: string | null }>;
+    }>('/education/agent-collections', { params });
+    return res.data;
+  },
 
   // Admissions
   getAdmissions: async (params?: Record<string, any>) => {

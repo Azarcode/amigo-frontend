@@ -4,14 +4,14 @@ import React, { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { BadgePercent, Building2, Check, GraduationCap, IndianRupee, Lock, Sparkles, User, Users2 } from 'lucide-react';
+import { BadgePercent, Check, GraduationCap, Lock, User, Users2 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Input } from '@/components/common/Input';
 import { Modal } from '@/components/common/Modal';
 import { Select } from '@/components/common/Select';
-import { Textarea } from '@/components/common/Textarea';
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { CollegeCourseFields } from '@/features/education/components/CollegeCourseFields';
 import { useColleges, useFeeStructures } from '@/features/education/hooks/useEducation';
 import { getErrorMessage } from '@/lib/api/errors';
 import { useUpdateStudent } from '../hooks/useStudents';
@@ -60,7 +60,6 @@ const editStudentSchema = z.object({
   originalFee: z.coerce.number().min(0, 'Original fee cannot be negative').optional(),
   discountAmount: z.coerce.number().min(0, 'Discount cannot be negative').optional(),
   discountReason: z.string().trim().optional().or(z.literal('')),
-  remarks: z.string().trim().optional().or(z.literal('')),
 });
 
 type EditStudentFormData = z.infer<typeof editStudentSchema>;
@@ -112,7 +111,6 @@ export function EditStudentModal({
       originalFee: 0,
       discountAmount: 0,
       discountReason: '',
-      remarks: '',
     },
   });
 
@@ -148,7 +146,6 @@ export function EditStudentModal({
         originalFee: baseOriginalFee,
         discountAmount: student.discountAmount ?? 0,
         discountReason: student.discountReason || '',
-        remarks: student.remarks || '',
       });
     }
   }, [isOpen, student, reset]);
@@ -161,13 +158,6 @@ export function EditStudentModal({
 
   const selectedCollegeRecord = colleges.find(
     (c: any) => c.name.toLowerCase() === watchedCollege.trim().toLowerCase(),
-  );
-  const collegeStructures = (allFeeStructures || []).filter(
-    (fs: any) =>
-      selectedCollegeRecord
-        ? fs.collegeId === selectedCollegeRecord.id
-        : watchedCollege.trim() &&
-          fs.college?.name?.toLowerCase() === watchedCollege.trim().toLowerCase(),
   );
   const matchedFeeStructure = findMatchingFeeStructure(
     allFeeStructures,
@@ -251,7 +241,6 @@ export function EditStudentModal({
                 discountReason: data.discountReason?.trim() || undefined,
               }
             : {}),
-          remarks: data.remarks?.trim() || undefined,
         },
       });
 
@@ -347,89 +336,28 @@ export function EditStudentModal({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <Input
-                label="Selected Course"
-                placeholder="e.g. B.Tech Computer Science"
-                error={errors.courseSelected?.message}
-                {...register('courseSelected')}
-              />
-              {collegeStructures.length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-1.5">
-                  {collegeStructures.map((fs: any) => {
-                    const fsTotal = calculateStructureTotalFee(fs);
-                    return (
-                    <button
-                      key={fs.id}
-                      type="button"
-                      onClick={() => {
-                        setValue('courseSelected', fs.course?.name || '', { shouldDirty: true });
-                        setValue('originalFee', fsTotal, { shouldDirty: true });
-                        toast.success(
-                          `Loaded ${fs.course?.name} fee (₹${fsTotal.toLocaleString('en-IN')})`,
-                        );
-                      }}
-                      className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold cursor-pointer transition-colors ${
-                        watchedCourse.trim().toLowerCase() === (fs.course?.name || '').toLowerCase()
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-                      }`}
-                    >
-                      {fs.course?.name} (₹{fsTotal.toLocaleString('en-IN')})
-                    </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Configured College / University
-              </label>
-              <select
-                value={selectedCollegeRecord ? selectedCollegeRecord.name : ''}
-                onChange={(e) => {
-                  const chosen = e.target.value;
-                  setValue('collegePreferred', chosen, { shouldDirty: true });
-                  const col = colleges.find((c: any) => c.name === chosen);
-                  if (col) {
-                    const colStructs = (allFeeStructures || []).filter(
-                      (fs: any) => fs.collegeId === col.id,
-                    );
-                    const match = findMatchingFeeStructure(
-                      colStructs,
-                      col.name,
-                      watchedCourse,
-                      student.academicYear,
-                    );
-                    if (match) {
-                      const totalMatchFee = calculateStructureTotalFee(match);
-                      setValue('originalFee', totalMatchFee, { shouldDirty: true });
-                      toast.success(
-                        `Auto-fetched ${col.name} fee structure: ₹${totalMatchFee.toLocaleString('en-IN')}`,
-                      );
-                    }
-                  }
-                }}
-                className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              >
-                <option value="">Select Configured College...</option>
-                {colleges.map((col: any) => (
-                  <option key={col.id} value={col.name}>
-                    {col.name}{col.city ? ` (${col.city})` : ''}
-                  </option>
-                ))}
-              </select>
-              {watchedCollege.trim() && !selectedCollegeRecord && (
-                <p className="text-[10px] text-amber-700 mt-1 font-medium">
-                  Previous value &ldquo;{watchedCollege}&rdquo; is not a configured college. Please pick an existing configured college above or clear it.
-                </p>
-              )}
-              {errors.collegePreferred?.message && (
-                <p className="text-xs text-rose-500 mt-1">{errors.collegePreferred.message}</p>
-              )}
-            </div>
+            <CollegeCourseFields
+              collegeLabel="Configured College / University"
+              courseLabel="Selected Course"
+              collegeValue={watchedCollege}
+              courseValue={watchedCourse}
+              academicYear={student.academicYear}
+              onCollegeChange={(colName) => {
+                setValue('collegePreferred', colName, { shouldDirty: true });
+              }}
+              onCourseChange={(crsName, matchedStructure) => {
+                setValue('courseSelected', crsName, { shouldDirty: true });
+                if (matchedStructure) {
+                  const totalMatchFee = calculateStructureTotalFee(matchedStructure);
+                  setValue('originalFee', totalMatchFee, { shouldDirty: true });
+                  toast.success(
+                    `Loaded ${crsName} fee (₹${totalMatchFee.toLocaleString('en-IN')})`,
+                  );
+                }
+              }}
+              collegeError={errors.collegePreferred?.message}
+              courseError={errors.courseSelected?.message}
+            />
             <Input
               label="Educational Qualification"
               placeholder="e.g. Plus Two / Degree"
@@ -491,82 +419,13 @@ export function EditStudentModal({
           </div>
         </div>
 
-        {/* Section 4: Tuition Fee & Remarks */}
-        <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-2.5">
-          <div className="flex items-center gap-2 pb-1 border-b border-slate-200 text-slate-800">
-            <IndianRupee className="h-4 w-4 text-indigo-600" />
-            <span className="text-xs font-bold uppercase tracking-wider">
-              4. Tuition Fee &amp; Additional Notes
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label="Original Course Fee (₹)"
-              type="number"
-              min={0}
-              placeholder="e.g. 150000"
-              error={errors.originalFee?.message}
-              {...register('originalFee')}
-            />
-            {matchedFeeStructure && (
-              <div className="sm:col-span-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-indigo-900">
-                    <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-                    <span className="text-xs font-bold">
-                      Configured College Fee Breakdown — {matchedFeeStructure.college?.name}
-                      {matchedFeeStructure.course?.name ? ` (${matchedFeeStructure.course.name})` : ''}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setValue('originalFee', matchedFeeTotal, {
-                        shouldDirty: true,
-                      });
-                      toast.success(
-                        `Applied configured college fee (₹${matchedFeeTotal.toLocaleString('en-IN')})`,
-                      );
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer"
-                  >
-                    <Building2 className="h-3 w-3" />
-                    Apply ₹{matchedFeeTotal.toLocaleString('en-IN')} Fee
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] text-slate-700">
-                  {(matchedFeeStructure.yearlyFees || []).map((amount: number, idx: number) => (
-                    <div key={idx}>
-                      {idx === 0 ? '1st' : idx === 1 ? '2nd' : idx === 2 ? '3rd' : `${idx + 1}th`} Year:{' '}
-                      <strong>₹{Number(amount || 0).toLocaleString('en-IN')}</strong>
-                    </div>
-                  ))}
-                  <div className="text-indigo-900">
-                    Total: <strong>₹{matchedFeeTotal.toLocaleString('en-IN')}</strong>
-                  </div>
-                </div>
-              </div>
-            )}
-            <div className="sm:col-span-2">
-              <Textarea
-                label="Counselor Remarks & Special Notes"
-                rows={2}
-                placeholder="Any special remarks, scholarship details, or academic follow-up instructions..."
-                error={errors.remarks?.message}
-                {...register('remarks')}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Section 5: Discount Management (Super Admin Only) */}
+        {/* Section 4: Discount Management (Super Admin Only) */}
         <div className="bg-amber-50/40 p-3 rounded-xl border border-amber-200/80 space-y-2.5">
           <div className="flex items-center justify-between pb-1 border-b border-amber-200/80 text-slate-800">
             <div className="flex items-center gap-2">
               <BadgePercent className="h-4 w-4 text-rose-600" />
               <span className="text-xs font-bold uppercase tracking-wider">
-                5. Discount Management
+                4. Discount Management
               </span>
             </div>
             {!isSuperAdmin && (

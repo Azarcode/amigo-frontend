@@ -11,6 +11,7 @@ export interface FeeStructureRecord {
   durationYears?: number | null;
   yearlyFees?: number[] | null;
   additionalCosts?: AdditionalCostItem[] | unknown;
+  agentCollectionAmount?: number | null;
   totalFee?: number | null;
   college?: { id?: string; name?: string | null } | null;
   course?: { id?: string; name?: string | null } | null;
@@ -47,6 +48,18 @@ export function calculateStructureTotalFee(fs?: FeeStructureRecord | null): numb
     return yearlySum + additionalSum;
   }
   return Math.max(0, Number(fs.totalFee || 0));
+}
+
+export function getStructureAgentCollectionAmount(fs?: FeeStructureRecord | null): number {
+  if (!fs) return 0;
+  const direct = Number(fs.agentCollectionAmount ?? 0);
+  if (Number.isFinite(direct) && direct > 0) {
+    return direct;
+  }
+  const additionalCosts = normalizeAdditionalCosts(fs.additionalCosts);
+  return additionalCosts
+    .filter((item) => /\bagent\b/i.test(item.title))
+    .reduce((sum, item) => sum + item.price, 0);
 }
 
 export function findMatchingFeeStructure<T extends FeeStructureRecord>(

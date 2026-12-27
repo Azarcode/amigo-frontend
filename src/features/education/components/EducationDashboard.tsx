@@ -291,13 +291,13 @@ export function EducationDashboard() {
           </Card>
         </Link>
 
-        {/* 4. Active Agents */}
-        <Link href="/agents">
+        {/* 4. Referrals */}
+        <Link href="/referrals">
           <Card className="hover:border-rose-300 transition-all cursor-pointer shadow-xs">
             <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Agent Partners
+                  Referrals
                 </span>
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                   <Handshake className="h-4 w-4" />
@@ -308,11 +308,11 @@ export function EducationDashboard() {
               </div>
               <div className="flex flex-col gap-0.5 text-xs mt-1.5">
                 <div className="flex items-center gap-1.5 text-indigo-600 font-medium">
-                  <span>Active referral network</span>
+                  <span>Enquiry-linked referrals</span>
                 </div>
                 <div className="flex items-center justify-between text-slate-500 text-[11px] pt-1 border-t border-slate-100 mt-1">
-                  <span>Network reach</span>
-                  <span className="text-rose-600 font-semibold">Manage &rarr;</span>
+                  <span>Lead attribution</span>
+                  <span className="text-rose-600 font-semibold">View &rarr;</span>
                 </div>
               </div>
             </CardContent>
