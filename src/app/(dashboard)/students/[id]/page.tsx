@@ -40,6 +40,7 @@ import { useFeeStructures } from '@/features/education/hooks/useEducation';
 import { useDeleteStudent, useReassignStudentAdmins, useStudent } from '@/features/students/hooks/useStudents';
 import { calculateStructureTotalFee, findMatchingFeeStructure } from '@/features/students/utils/feeStructure';
 import { getErrorMessage } from '@/lib/api/errors';
+import { formatDateTime } from '@/lib/utils';
 
 export default function StudentDetailPage() {
   const params = useParams<{ id: string }>();
@@ -202,18 +203,39 @@ export default function StudentDetailPage() {
                     College: <strong className="text-slate-700 font-medium">{student.collegePreferred || 'Not specified'}</strong>
                   </span>
                 </div>
+
+                <div className="flex items-center gap-2 flex-wrap pt-1 text-[11px]">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                    Created By:{' '}
+                    {student.createdBy ? (
+                      <>
+                        {student.createdBy.name} (
+                        {student.createdBy.role === 'SUPER_ADMIN'
+                          ? 'Super Admin'
+                          : student.createdBy.role.charAt(0) +
+                            student.createdBy.role.slice(1).toLowerCase()}
+                        )
+                      </>
+                    ) : (
+                      'Unavailable'
+                    )}
+                  </span>
+                  <span className="text-slate-400">
+                    Created on {formatDateTime(student.createdByAt || student.createdAt)}
+                  </span>
+                </div>
               </div>
 
               {/* Assignments Summary Boxes */}
               <div className="flex items-center gap-3 flex-wrap">
-                {/* Assigned Counselor */}
+                {/* Assigned Staff */}
                 <div className="bg-slate-50/80 px-3 py-2 rounded-lg border border-slate-200/80 flex items-center gap-2.5 min-w-[150px]">
                   <div className="h-8 w-8 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">
                     {student.assignedAgent ? student.assignedAgent.name.charAt(0) : '?'}
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">
-                      Counselor
+                      Assigned Staff
                     </span>
                     <span className="text-xs font-semibold text-slate-800 truncate block max-w-[120px]">
                       {student.assignedAgent ? student.assignedAgent.name : 'Unassigned'}

@@ -5,13 +5,22 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Briefcase, GraduationCap, Menu, Plus, User, X } from 'lucide-react';
 import { useAuth } from '../providers/AuthProvider';
+import { WorkNotificationBell } from '@/features/daily-work/components/WorkNotificationBell';
 import { UserRoleBadge } from '@/features/users/components/UserRoleBadge';
 import { Button } from '@/components/common/Button';
 import { cn } from '@/lib/utils';
 
 export function Header() {
   const pathname = usePathname();
-  const { user, activeSector, canSwitchSector, setActiveSector, hasFeature } = useAuth();
+  const {
+    user,
+    isSuperAdmin,
+    isPrivileged,
+    activeSector,
+    canSwitchSector,
+    setActiveSector,
+    hasFeature,
+  } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const getPageTitle = () => {
@@ -34,7 +43,15 @@ export function Header() {
     if (pathname.startsWith('/expenses')) return 'Office & Branch Expenses';
     if (pathname.startsWith('/reports')) return 'Reports & Analytics';
     if (pathname.startsWith('/staff-performance')) return 'Staff Performance';
+    if (pathname.startsWith('/daily-work/history')) return 'Daily Work — My Work History';
+    if (pathname.startsWith('/daily-work/tasks')) return 'Daily Work — Tasks & Deadlines';
+    if (pathname.startsWith('/daily-work/management')) return 'Daily Work — All Employee Updates';
+    if (pathname.startsWith('/daily-work')) return 'Daily Work Update';
     if (pathname.startsWith('/permissions')) return 'Super Admin Permission Panel';
+    if (pathname.startsWith('/service-charges/college-sc')) return 'Service Charges — College SC Chart';
+    if (pathname.startsWith('/service-charges/agent-sc')) return 'Service Charges — Agent SC Chart';
+    if (pathname.startsWith('/service-charges/reports')) return 'Service Charges — SC Reports';
+    if (pathname.startsWith('/service-charges')) return 'Service Charges';
     if (pathname.startsWith('/students/')) return 'Student Admission File (360°)';
     if (pathname.startsWith('/students')) return 'Education Students';
     if (pathname.startsWith('/job-candidates/')) return 'Job Candidate Dossier';
@@ -127,6 +144,8 @@ export function Header() {
             </div>
 
             <UserRoleBadge role={user.role} />
+
+            <WorkNotificationBell />
 
             <Link
               href="/settings"
@@ -241,6 +260,47 @@ export function Header() {
               >
                 Companies
               </Link>
+            )}
+            {hasFeature('daily_work_update') && (
+              <>
+                <div className="pt-1 pb-0.5 px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                  Daily Work Update
+                </div>
+                {!isSuperAdmin && (
+                  <>
+                    <Link
+                      href="/daily-work"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      Submit Daily Update
+                    </Link>
+                    <Link
+                      href="/daily-work/history"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      My Work History
+                    </Link>
+                  </>
+                )}
+                {isPrivileged && (
+                  <Link
+                    href="/daily-work/management"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    All Employee Updates
+                  </Link>
+                )}
+                <Link
+                  href="/daily-work/tasks"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block pl-6 py-1.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  Tasks &amp; Deadlines
+                </Link>
+              </>
             )}
             <Link
               href="/settings"

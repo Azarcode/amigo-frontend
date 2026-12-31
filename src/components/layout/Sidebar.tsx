@@ -8,14 +8,18 @@ import {
   Bell,
   Briefcase,
   Building2,
+  CalendarClock,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
   CreditCard,
   FileCheck,
   FileSpreadsheet,
   GraduationCap,
   Handshake,
+  History,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -28,7 +32,6 @@ import {
   UserCheck,
   Users,
   UserSquare2,
-  Wallet,
 } from 'lucide-react';
 import { useAuth } from '../providers/AuthProvider';
 import { UserRoleBadge } from '@/features/users/components/UserRoleBadge';
@@ -40,6 +43,7 @@ export function Sidebar() {
   const {
     user,
     isSuperAdmin,
+    isPrivileged,
     activeSector,
     canSwitchSector,
     setActiveSector,
@@ -50,6 +54,7 @@ export function Sidebar() {
 
   const isFeesActive = pathname.startsWith('/fees');
   const [feesOpen, setFeesOpen] = useState(isFeesActive);
+  const [dailyWorkOpen, setDailyWorkOpen] = useState<boolean>(true);
   const showOfficeActivitiesSection = OFFICE_ACTIVITY_FEATURE_KEYS.some((key) =>
     key === 'group_chat' ? canAccessGroupChat : hasFeature(key),
   );
@@ -214,18 +219,6 @@ export function Sidebar() {
 
                 {feesOpen && (
                   <div className="pl-6 pt-1 space-y-1">
-                    <Link
-                      href="/fees/agent-collections"
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
-                        pathname.startsWith('/fees/agent-collections')
-                          ? 'bg-rose-500/20 text-rose-300 font-semibold border-l-2 border-rose-500'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60',
-                      )}
-                    >
-                      <Wallet className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                      <span className="truncate">Agent Collection</span>
-                    </Link>
                     <Link
                       href="/fees/tracking"
                       className={cn(
@@ -515,6 +508,96 @@ export function Sidebar() {
           </div>
         )}
 
+        {/* DAILY WORK UPDATE MENU */}
+        {hasFeature('daily_work_update') && (
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setDailyWorkOpen((prev) => !prev)}
+              className="flex w-full items-center justify-between px-2 pb-1.5 text-left cursor-pointer group"
+            >
+              <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-300 uppercase tracking-wider">
+                Daily Work Update
+              </span>
+              {dailyWorkOpen ? (
+                <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
+              )}
+            </button>
+
+            {dailyWorkOpen && (
+              <div className="space-y-0.5">
+                {!isSuperAdmin && (
+                  <>
+                    <Link
+                      href="/daily-work"
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                        pathname === '/daily-work'
+                          ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                      )}
+                    >
+                      <ClipboardList
+                        className={cn('h-4 w-4 shrink-0', pathname === '/daily-work' ? 'text-rose-400' : 'text-slate-400')}
+                      />
+                      <span className="truncate">Submit Daily Update</span>
+                    </Link>
+
+                    <Link
+                      href="/daily-work/history"
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                        pathname.startsWith('/daily-work/history')
+                          ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                      )}
+                    >
+                      <History
+                        className={cn('h-4 w-4 shrink-0', pathname.startsWith('/daily-work/history') ? 'text-rose-400' : 'text-slate-400')}
+                      />
+                      <span className="truncate">My Work History</span>
+                    </Link>
+                  </>
+                )}
+
+                <Link
+                  href="/daily-work/tasks"
+                  className={cn(
+                    'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                    pathname.startsWith('/daily-work/tasks')
+                      ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                  )}
+                >
+                  <CalendarClock
+                    className={cn('h-4 w-4 shrink-0', pathname.startsWith('/daily-work/tasks') ? 'text-rose-400' : 'text-slate-400')}
+                  />
+                  <span className="truncate">Tasks &amp; Deadlines</span>
+                </Link>
+
+                {isPrivileged && (
+                  <Link
+                    href="/daily-work/management"
+                    className={cn(
+                      'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                      pathname.startsWith('/daily-work/management')
+                        ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                    )}
+                  >
+                    <ClipboardCheck
+                      className={cn('h-4 w-4 shrink-0', pathname.startsWith('/daily-work/management') ? 'text-rose-400' : 'text-slate-400')}
+                    />
+                    <span className="truncate">All Employee Updates</span>
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="pt-2">
           <div className="px-2 pb-1.5">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
@@ -538,6 +621,80 @@ export function Sidebar() {
               />
               <span className="truncate">Permissions Panel</span>
             </Link>
+          )}
+
+          {/* Service Charges Section (Super Admin Only) */}
+          {isSuperAdmin && (
+            <div className="mt-2.5 pt-2.5 border-t border-slate-800/70 space-y-0.5">
+              <div className="px-2 pb-1.5 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  Service Charges
+                </span>
+                <span className="text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/20">
+                  Admin
+                </span>
+              </div>
+
+              <Link
+                href="/service-charges/college-sc"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/service-charges/college-sc')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Building2
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    pathname.startsWith('/service-charges/college-sc')
+                      ? 'text-rose-400'
+                      : 'text-indigo-400/90',
+                  )}
+                />
+                <span className="truncate">College SC Chart</span>
+              </Link>
+
+              <Link
+                href="/service-charges/agent-sc"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/service-charges/agent-sc')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <Handshake
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    pathname.startsWith('/service-charges/agent-sc')
+                      ? 'text-rose-400'
+                      : 'text-amber-400/90',
+                  )}
+                />
+                <span className="truncate">Agent SC Chart</span>
+              </Link>
+
+              <Link
+                href="/service-charges/reports"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-150',
+                  pathname.startsWith('/service-charges/reports')
+                    ? 'bg-rose-500/15 text-rose-300 font-semibold border-l-4 border-rose-500 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80',
+                )}
+              >
+                <BarChart3
+                  className={cn(
+                    'h-4 w-4 shrink-0',
+                    pathname.startsWith('/service-charges/reports')
+                      ? 'text-rose-400'
+                      : 'text-emerald-400/90',
+                  )}
+                />
+                <span className="truncate">SC Reports</span>
+              </Link>
+            </div>
           )}
 
           {/* Settings */}

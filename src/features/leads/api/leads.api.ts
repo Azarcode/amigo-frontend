@@ -12,6 +12,7 @@ import {
   QueryStaffPerformanceParams,
   ReferralPersonRef,
   ReferralType,
+  Sector,
   StaffPerformanceResult,
   UpdateLeadDto,
   UpdateLeadStatusDto,
@@ -87,13 +88,21 @@ export const leadsApi = {
     return response.data;
   },
 
-  async previewCsvImport(file: File): Promise<LeadCsvImportPreviewResult> {
+  async checkDuplicate(phone: string, email?: string, sector?: Sector): Promise<Lead[]> {
+    const response = await apiClient.get<Lead[]>('/leads/check-duplicate', {
+      params: { phone, ...(email ? { email } : {}), ...(sector ? { sector } : {}) },
+    });
+    return response.data;
+  },
+
+  async previewCsvImport(file: File, sector?: Sector): Promise<LeadCsvImportPreviewResult> {
     const formData = new FormData();
     formData.append('file', file);
     const response = await apiClient.post<LeadCsvImportPreviewResult>(
       '/leads/import/preview',
       formData,
       {
+        params: sector ? { sector } : undefined,
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -102,13 +111,14 @@ export const leadsApi = {
     return response.data;
   },
 
-  async confirmCsvImport(file: File): Promise<LeadCsvImportConfirmResult> {
+  async confirmCsvImport(file: File, sector?: Sector): Promise<LeadCsvImportConfirmResult> {
     const formData = new FormData();
     formData.append('file', file);
     const response = await apiClient.post<LeadCsvImportConfirmResult>(
       '/leads/import/confirm',
       formData,
       {
+        params: sector ? { sector } : undefined,
         headers: {
           'Content-Type': 'multipart/form-data',
         },

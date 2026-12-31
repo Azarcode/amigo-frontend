@@ -14,6 +14,7 @@ export const CRM_FEATURE_KEYS = [
   'expenses',
   'reports',
   'staff_performance',
+  'daily_work_update',
   'job_candidates',
   'companies',
 ] as const;
@@ -40,6 +41,7 @@ export const CRM_FEATURES: CrmFeatureDefinition[] = [
   { key: 'expenses', label: 'Expenses', group: 'Office Activities' },
   { key: 'reports', label: 'Reports & Analytics', group: 'Office Activities' },
   { key: 'staff_performance', label: 'Staff Performance', group: 'Office Activities' },
+  { key: 'daily_work_update', label: 'Daily Work Update', group: 'Office Activities' },
   { key: 'job_candidates', label: 'Job Candidates', group: 'Recruitment' },
   { key: 'companies', label: 'Companies', group: 'Recruitment' },
 ];
@@ -52,6 +54,7 @@ export const OFFICE_ACTIVITY_FEATURE_KEYS: FeatureKey[] = [
   'expenses',
   'reports',
   'staff_performance',
+  'daily_work_update',
 ];
 
 const FEATURE_KEY_SET = new Set<string>(CRM_FEATURE_KEYS);
@@ -95,6 +98,10 @@ export function hasFeatureAccess(
     return true;
   }
 
+  if (feature === 'daily_work_update' && perms && !Object.prototype.hasOwnProperty.call(perms, 'daily_work_update')) {
+    return true;
+  }
+
   return Boolean(perms?.[feature]);
 }
 
@@ -108,7 +115,12 @@ export function extractSelectedFeatureKeys(user?: SafeUser | null): FeatureKey[]
       key === 'group_chat' ? Boolean(user.canAccessGroupChat) : true,
     );
   }
-  return CRM_FEATURE_KEYS.filter((key) => Boolean(user.menuPermissions?.[key]));
+  return CRM_FEATURE_KEYS.filter((key) => {
+    if (key === 'daily_work_update' && user.menuPermissions && !Object.prototype.hasOwnProperty.call(user.menuPermissions, 'daily_work_update')) {
+      return true;
+    }
+    return Boolean(user.menuPermissions?.[key]);
+  });
 }
 
 export function buildMenuPermissionsPayload(
@@ -178,6 +190,9 @@ export function getRequiredFeatureForPath(pathname: string): FeatureKey | null {
     pathname.startsWith('/staff-performance/')
   ) {
     return 'staff_performance';
+  }
+  if (pathname === '/daily-work' || pathname.startsWith('/daily-work/')) {
+    return 'daily_work_update';
   }
   if (pathname === '/job-candidates' || pathname.startsWith('/job-candidates/')) {
     return 'job_candidates';

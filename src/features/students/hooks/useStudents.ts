@@ -7,6 +7,7 @@ import {
   ConfirmDocumentUploadDto,
   ConvertLeadDto,
   CreateManualStudentDto,
+  QueryStudentPaymentsParams,
   QueryStudentsParams,
   ReassignAgentDto,
   RecordBatchPaymentDto,
@@ -22,6 +23,9 @@ export const STUDENT_QUERY_KEYS = {
   list: (params?: QueryStudentsParams) => [...STUDENT_QUERY_KEYS.lists(), params] as const,
   details: () => [...STUDENT_QUERY_KEYS.all, 'detail'] as const,
   detail: (id: string) => [...STUDENT_QUERY_KEYS.details(), id] as const,
+  paymentsAll: (id: string) => [...STUDENT_QUERY_KEYS.all, 'payments', id] as const,
+  payments: (id: string, params?: QueryStudentPaymentsParams) =>
+    [...STUDENT_QUERY_KEYS.paymentsAll(id), params] as const,
 };
 
 export function useStudents(params?: QueryStudentsParams, options?: { enabled?: boolean }) {
@@ -45,6 +49,25 @@ export function useStudent(id: string, options?: { enabled?: boolean }) {
     queryKey: STUDENT_QUERY_KEYS.detail(id),
     queryFn: () => studentsApi.getStudentById(id),
     enabled: !!id && hasToken && (options?.enabled ?? true),
+    retry: (failureCount, error) => {
+      if (isAuthError(error)) return false;
+      return failureCount < 2;
+    },
+  });
+}
+
+export function useStudentPayments(
+  studentId: string,
+  params?: QueryStudentPaymentsParams,
+  options?: { enabled?: boolean },
+) {
+  const hasToken = typeof window !== 'undefined' && tokenStorage.has();
+
+  return useQuery({
+    queryKey: STUDENT_QUERY_KEYS.payments(studentId, params),
+    queryFn: () => studentsApi.getPayments(studentId, params),
+    enabled: !!studentId && hasToken && (options?.enabled ?? true),
+    placeholderData: (prev) => prev,
     retry: (failureCount, error) => {
       if (isAuthError(error)) return false;
       return failureCount < 2;
@@ -116,6 +139,7 @@ export function useRecordPayment() {
       studentsApi.recordPayment(id, dto),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.detail(id) });
+      queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.paymentsAll(id) });
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
       queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
@@ -133,6 +157,7 @@ export function useRecordPaymentsBatch() {
       studentsApi.recordPaymentsBatch(id, dto),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.detail(id) });
+      queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.paymentsAll(id) });
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
       queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
@@ -157,6 +182,7 @@ export function useUpdatePayment() {
     }) => studentsApi.updatePayment(studentId, paymentId, dto),
     onSuccess: (_, { studentId }) => {
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.detail(studentId) });
+      queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.paymentsAll(studentId) });
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
       queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });
@@ -174,6 +200,7 @@ export function useDeletePayment() {
       studentsApi.deletePayment(studentId, paymentId),
     onSuccess: (_, { studentId }) => {
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.detail(studentId) });
+      queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.paymentsAll(studentId) });
       queryClient.invalidateQueries({ queryKey: STUDENT_QUERY_KEYS.lists() });
       queryClient.invalidateQueries({ queryKey: ['education', 'dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['education', 'reports'] });

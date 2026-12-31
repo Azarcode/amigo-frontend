@@ -142,14 +142,11 @@ export default function PermissionsManagementPage() {
     e.preventDefault();
     if (!editingUser) return;
 
-    if (!educationSector && !jobsSector) {
-      toast.error('At least one sector (Education or Jobs) must be selected.');
+    const allowedSectors: SectorType[] = educationSector ? ['EDUCATION'] : ['EDUCATION'];
+    if (!educationSector) {
+      toast.error('Education Sector permission is required.');
       return;
     }
-
-    const allowedSectors: SectorType[] = [];
-    if (educationSector) allowedSectors.push('EDUCATION');
-    if (jobsSector) allowedSectors.push('JOBS');
 
     setIsSubmitting(true);
     try {
@@ -220,14 +217,12 @@ export default function PermissionsManagementPage() {
       toast.error('Password and Confirm Password do not match.');
       return;
     }
-    if (!newEducationSector && !newJobsSector) {
-      toast.error('At least one sector (Education or Jobs) must be selected.');
+    if (!newEducationSector) {
+      toast.error('Education Sector permission is required.');
       return;
     }
 
-    const allowedSectors: SectorType[] = [];
-    if (newEducationSector) allowedSectors.push('EDUCATION');
-    if (newJobsSector) allowedSectors.push('JOBS');
+    const allowedSectors: SectorType[] = ['EDUCATION'];
 
     try {
       const created = await createUserMutation.mutateAsync({
@@ -515,9 +510,9 @@ export default function PermissionsManagementPage() {
             {/* 2. Permitted Sectors */}
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Sector Permissions (Select At Least One) *
+                Sector Permission *
               </label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 <label className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
                   <input
                     type="checkbox"
@@ -531,22 +526,6 @@ export default function PermissionsManagementPage() {
                       Education Sector
                     </div>
                     <div className="text-[10px] text-slate-500">Admissions & Colleges</div>
-                  </div>
-                </label>
-
-                <label className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={jobsSector}
-                    onChange={(e) => setJobsSector(e.target.checked)}
-                    className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
-                  />
-                  <div>
-                    <div className="text-xs font-semibold text-slate-900 flex items-center gap-1">
-                      <Briefcase className="h-3.5 w-3.5 text-blue-600" />
-                      Job Recruitment
-                    </div>
-                    <div className="text-[10px] text-slate-500">Candidates & Vacancies</div>
                   </div>
                 </label>
               </div>
@@ -798,9 +777,9 @@ export default function PermissionsManagementPage() {
           {/* 3. Permitted Sectors */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              3. Sector Permissions (Select At Least One) *
+              3. Sector Permission *
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <label className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
                 <input
                   type="checkbox"
@@ -814,22 +793,6 @@ export default function PermissionsManagementPage() {
                     Education Sector
                   </div>
                   <div className="text-[10px] text-slate-500">Admissions & Colleges</div>
-                </div>
-              </label>
-
-              <label className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer hover:bg-slate-50 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={newJobsSector}
-                  onChange={(e) => setNewJobsSector(e.target.checked)}
-                  className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
-                />
-                <div>
-                  <div className="text-xs font-semibold text-slate-900 flex items-center gap-1">
-                    <Briefcase className="h-3.5 w-3.5 text-blue-600" />
-                    Job Recruitment
-                  </div>
-                  <div className="text-[10px] text-slate-500">Candidates & Vacancies</div>
                 </div>
               </label>
             </div>

@@ -15,6 +15,7 @@ import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { useToast } from '@/components/common/Toast';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { getErrorMessage } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import {
@@ -25,17 +26,21 @@ import {
   ImportPreviewRowStatus,
   LeadCsvImportConfirmResult,
   LeadCsvImportPreviewResult,
+  Sector,
 } from '../types/lead.types';
 
 export interface ImportLeadsCsvModalProps {
   isOpen: boolean;
   onClose: () => void;
+  sector?: Sector;
 }
 
 type PreviewTab = 'ALL' | ImportPreviewRowStatus;
 
-export function ImportLeadsCsvModal({ isOpen, onClose }: ImportLeadsCsvModalProps) {
+export function ImportLeadsCsvModal({ isOpen, onClose, sector }: ImportLeadsCsvModalProps) {
   const toast = useToast();
+  const { activeSector } = useAuth();
+  const targetSector: Sector = sector ?? activeSector ?? 'EDUCATION';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewData, setPreviewData] = useState<LeadCsvImportPreviewResult | null>(null);
@@ -89,7 +94,7 @@ export function ImportLeadsCsvModal({ isOpen, onClose }: ImportLeadsCsvModalProp
 
     setSelectedFile(file);
     try {
-      const result = await previewMutation.mutateAsync(file);
+      const result = await previewMutation.mutateAsync({ file, sector: targetSector });
       setPreviewData(result);
       setActiveTab('ALL');
     } catch (err) {
@@ -117,7 +122,10 @@ export function ImportLeadsCsvModal({ isOpen, onClose }: ImportLeadsCsvModalProp
     if (!selectedFile) return;
     setErrorMsg(null);
     try {
-      const result = await confirmMutation.mutateAsync(selectedFile);
+      const result = await confirmMutation.mutateAsync({
+        file: selectedFile,
+        sector: targetSector,
+      });
       setConfirmResult(result);
       toast.success(
         `Import finished: ${result.createdCount} created, ${result.updatedCount} updated`,

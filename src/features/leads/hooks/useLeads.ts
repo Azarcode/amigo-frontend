@@ -6,6 +6,7 @@ import {
   QueryReferralsParams,
   QueryStaffPerformanceParams,
   ReferralType,
+  Sector,
   UpdateLeadDto,
   UpdateLeadStatusDto,
 } from '../types/lead.types';
@@ -179,14 +180,16 @@ export function useStaffPerformance(
 
 export function usePreviewLeadCsvImport() {
   return useMutation({
-    mutationFn: (file: File) => leadsApi.previewCsvImport(file),
+    mutationFn: ({ file, sector }: { file: File; sector?: Sector }) =>
+      leadsApi.previewCsvImport(file, sector),
   });
 }
 
 export function useConfirmLeadCsvImport() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => leadsApi.confirmCsvImport(file),
+    mutationFn: ({ file, sector }: { file: File; sector?: Sector }) =>
+      leadsApi.confirmCsvImport(file, sector),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: LEAD_QUERY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ['education', 'agents'] });

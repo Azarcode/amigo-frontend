@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Download, Plus, Upload } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Card, CardContent } from '@/components/common/Card';
@@ -10,6 +11,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { TableSkeleton } from '@/components/common/Skeleton';
 import { Pagination } from '@/components/common/Pagination';
 import { useToast } from '@/components/common/Toast';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { leadsApi } from '@/features/leads/api/leads.api';
 import { LeadFilters } from '@/features/leads/components/LeadFilters';
 import { LeadStatusModal } from '@/features/leads/components/LeadStatusModal';
@@ -17,20 +19,61 @@ import { LeadTable } from '@/features/leads/components/LeadTable';
 import { AssignLeadAdminsModal } from '@/features/leads/components/AssignLeadAdminsModal';
 import { ImportLeadsCsvModal } from '@/features/leads/components/ImportLeadsCsvModal';
 import { useDeleteLead, useLeads } from '@/features/leads/hooks/useLeads';
-import { Lead, QueryLeadsDto } from '@/features/leads/types/lead.types';
+import { Lead, QueryLeadsDto, Sector } from '@/features/leads/types/lead.types';
 import { ConvertToStudentModal } from '@/features/students/components/ConvertToStudentModal';
 import { ConvertLeadToCandidateModal } from '@/features/candidates/components/ConvertLeadToCandidateModal';
 import { buildLeadsCsvFilename, exportLeadsCsv } from '@/features/leads/utils/leadExcel';
 import { getErrorMessage, isAuthError } from '@/lib/api/errors';
 
-export default function LeadsPage() {
+function LeadsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const toast = useToast();
+  const { activeSector, setActiveSector, canSwitchSector } = useAuth();
+
+  const rawUrlSector = searchParams.get('sector')?.toUpperCase();
+  const urlSector: Sector | undefined =
+    rawUrlSector === 'JOBS' || rawUrlSector === 'EDUCATION' ? rawUrlSector : undefined;
+  const lastSyncedUrlSectorRef = useRef<Sector | undefined>(undefined);
+
+  useEffect(() => {
+    if (urlSector && urlSector !== lastSyncedUrlSectorRef.current) {
+      lastSyncedUrlSectorRef.current = urlSector;
+      if (canSwitchSector && activeSector !== urlSector) {
+        setActiveSector(urlSector);
+      }
+    } else if (!urlSector) {
+      lastSyncedUrlSectorRef.current = undefined;
+    }
+  }, [urlSector, canSwitchSector, activeSector, setActiveSector]);
+
+  const currentSector: Sector = activeSector || 'EDUCATION';
+  const isJobSector = currentSector === 'JOBS';
+
   const [filters, setFilters] = useState<QueryLeadsDto>({
     page: 1,
     limit: 10,
     sortBy: 'createdAt',
     sortOrder: 'desc',
+    sector: currentSector,
   });
+
+  useEffect(() => {
+    setFilters((prev) => {
+      if (prev.sector === currentSector) return prev;
+      return {
+        ...prev,
+        sector: currentSector,
+        studyMode: currentSector === 'JOBS' ? undefined : prev.studyMode,
+        page: 1,
+      };
+    });
+  }, [currentSector]);
+
+  const effectiveFilters: QueryLeadsDto = {
+    ...filters,
+    sector: currentSector,
+  };
 
   const [selectedStatusLead, setSelectedStatusLead] = useState<Lead | null>(null);
   const [leadToAssign, setLeadToAssign] = useState<Lead | null>(null);
@@ -40,11 +83,11 @@ export default function LeadsPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  const { data, isLoading, isError, error, refetch } = useLeads(filters);
+  const { data, isLoading, isError, error, refetch } = useLeads(effectiveFilters);
   const deleteLeadMutation = useDeleteLead();
 
   const handleFilterChange = (newFilters: Partial<QueryLeadsDto>) => {
-    setFilters((prev: QueryLeadsDto) => ({ ...prev, ...newFilters }));
+    setFilters((prev: QueryLeadsDto) => ({ ...prev, ...newFilters, sector: currentSector }));
   };
 
   const handleResetFilters = () => {
@@ -62,7 +105,7 @@ export default function LeadsPage() {
       courseDemanded: undefined,
       branch: undefined,
       academicYear: undefined,
-      sector: undefined,
+      sector: currentSector,
       nextFollowUpFrom: undefined,
       nextFollowUpTo: undefined,
       createdFrom: undefined,
@@ -89,7 +132,7 @@ export default function LeadsPage() {
     try {
       // 1. Fetch first batch of records
       const firstBatch = await leadsApi.getLeads({
-        ...filters,
+        ...effectiveFilters,
         page: 1,
         limit: 5000,
       });
@@ -107,7 +150,7 @@ export default function LeadsPage() {
         for (let p = 2; p <= firstBatch.meta.totalPages; p++) {
           remainingPagePromises.push(
             leadsApi.getLeads({
-              ...filters,
+              ...effectiveFilters,
               page: p,
               limit: 5000,
             }),
@@ -121,7 +164,7 @@ export default function LeadsPage() {
         }
       }
 
-      const filename = buildLeadsCsvFilename(filters);
+      const filename = buildLeadsCsvFilename(effectiveFilters);
       exportLeadsCsv(filename, allRecords);
       toast.success(`Downloaded ${allRecords.length} leads as ${filename}`);
     } catch (err) {
@@ -139,7 +182,9 @@ export default function LeadsPage() {
           <div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">AMIGOS CRM</h1>
             <p className="text-xs uppercase font-bold text-slate-600 tracking-wider">
-              Student Leads Summary & Status Directory Report
+              {isJobSector
+                ? 'Job Enquiries Summary & Status Directory Report'
+                : 'Student Leads Summary & Status Directory Report'}
             </p>
           </div>
           <div className="text-right text-xs text-slate-600">
@@ -155,10 +200,12 @@ export default function LeadsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 no-print">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Student Leads
+            {isJobSector ? 'Job Enquiries' : 'Student Leads'}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Manage inquiries, assign follow-ups, and track student admissions progress
+            {isJobSector
+              ? 'Manage job recruitment enquiries, follow-ups, and candidate tracking'
+              : 'Manage inquiries, assign follow-ups, and track student admissions progress'}
           </p>
         </div>
 
@@ -196,10 +243,10 @@ export default function LeadsPage() {
             <Download className="h-4 w-4 mr-1.5 text-slate-500" />
             {isExporting ? 'Downloading...' : 'Download CSV'}
           </Button>
-          <Link href="/leads/new">
+          <Link href={`/leads/new?sector=${currentSector}`}>
             <Button size="sm" className="h-10 px-4 text-sm font-semibold rounded-xl shadow-xs">
               <Plus className="h-4 w-4 mr-1.5" />
-              New Student Lead
+              {isJobSector ? 'New Job Enquiry' : 'New Student Lead'}
             </Button>
           </Link>
         </div>
@@ -208,7 +255,7 @@ export default function LeadsPage() {
       {/* Filter Bar */}
       <div className="no-print">
         <LeadFilters
-          filters={filters}
+          filters={effectiveFilters}
           onFilterChange={handleFilterChange}
           onReset={handleResetFilters}
         />
@@ -242,10 +289,14 @@ export default function LeadsPage() {
             </div>
           ) : !data?.data.length ? (
             <EmptyState
-              title="No Student Leads Found"
-              description="No leads match your current search or filter criteria. Try clearing filters or create a new lead."
-              actionLabel="Add Student Lead"
-              onAction={() => (window.location.href = '/leads/new')}
+              title={isJobSector ? 'No Job Enquiries Found' : 'No Student Leads Found'}
+              description={
+                isJobSector
+                  ? 'No job enquiries match your current search or filter criteria. Try clearing filters or create a new job enquiry.'
+                  : 'No leads match your current search or filter criteria. Try clearing filters or create a new lead.'
+              }
+              actionLabel={isJobSector ? 'Add Job Enquiry' : 'Add Student Lead'}
+              onAction={() => router.push(`/leads/new?sector=${currentSector}`)}
             />
           ) : (
             <>
@@ -295,6 +346,7 @@ export default function LeadsPage() {
       <ImportLeadsCsvModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
+        sector={currentSector}
       />
 
       {/* Convert to Student Modal */}
@@ -320,7 +372,7 @@ export default function LeadsPage() {
         isOpen={!!leadToDelete}
         onClose={() => setLeadToDelete(null)}
         onConfirm={handleConfirmDelete}
-        title="Delete Student Lead"
+        title={isJobSector ? 'Delete Job Enquiry' : 'Delete Student Lead'}
         message={
           leadToDelete ? (
             <span>
@@ -335,5 +387,13 @@ export default function LeadsPage() {
         isLoading={deleteLeadMutation.isPending}
       />
     </div>
+  );
+}
+
+export default function LeadsPage() {
+  return (
+    <Suspense fallback={<TableSkeleton rows={8} cols={7} />}>
+      <LeadsPageContent />
+    </Suspense>
   );
 }

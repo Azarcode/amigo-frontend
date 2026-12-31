@@ -15,11 +15,17 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { isAuthenticated, isLoading, hasFeature } = useAuth();
+  const { isAuthenticated, isLoading, isSuperAdmin, hasFeature } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const requiredFeature = getRequiredFeatureForPath(pathname);
-  const isAuthorizedForRoute = !requiredFeature || hasFeature(requiredFeature);
+  const requiresSuperAdmin =
+    pathname === '/permissions' ||
+    pathname.startsWith('/permissions/') ||
+    pathname === '/service-charges' ||
+    pathname.startsWith('/service-charges/');
+  const isAuthorizedForRoute =
+    (!requiresSuperAdmin || isSuperAdmin) && (!requiredFeature || hasFeature(requiredFeature));
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {

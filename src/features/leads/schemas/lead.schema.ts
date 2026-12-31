@@ -88,6 +88,7 @@ export const createLeadSchema = z.object({
     }),
   gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional().or(z.literal('')),
   preferredCollege: z.string().trim().optional().or(z.literal('')),
+  collegeLocation: z.string().trim().optional().or(z.literal('')),
   budgetRange: z.string().trim().optional().or(z.literal('')),
   assignedCounsellor: z.string().trim().optional().or(z.literal('')),
   callOutcome: z.string().trim().optional().or(z.literal('')),

@@ -53,7 +53,7 @@ export default function LeadDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { isPrivileged, hasFeature } = useAuth();
+  const { user: currentUser, isPrivileged, hasFeature } = useAuth();
   const canAccessStudents = hasFeature('students');
   const canAccessCandidates = hasFeature('job_candidates');
   const [statusModalOpen, setStatusModalOpen] = useState(false);
@@ -235,14 +235,18 @@ export default function LeadDetailPage() {
               <tr className="border-b border-slate-200">
                 <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Preferred College</td>
                 <td className="p-2 text-slate-800 border-r border-slate-200">{lead.preferredCollege || '—'}</td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">College Location</td>
+                <td className="p-2 text-slate-800">{lead.collegeLocation || '—'}</td>
+              </tr>
+              <tr className="border-b border-slate-200">
                 <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Country / State / Area</td>
-                <td className="p-2 text-slate-800">{lead.areaPreferred || '—'}</td>
+                <td className="p-2 text-slate-800 border-r border-slate-200">{lead.areaPreferred || '—'}</td>
+                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Study Mode</td>
+                <td className="p-2 text-slate-800">{formatStudyModeLabel(lead.studyMode) || '—'}</td>
               </tr>
               <tr>
-                <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Study Mode</td>
-                <td className="p-2 text-slate-800 border-r border-slate-200">{formatStudyModeLabel(lead.studyMode) || '—'}</td>
                 <td className="font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Academic Year / Budget Range</td>
-                <td className="p-2 text-slate-800">
+                <td colSpan={3} className="p-2 text-slate-800">
                   {[lead.academicYear || null, lead.budgetRange || null].filter(Boolean).join(' • ') || '—'}
                 </td>
               </tr>
@@ -258,7 +262,22 @@ export default function LeadDetailPage() {
           <table className="w-full text-xs border-collapse">
             <tbody>
               <tr className="border-b border-slate-200">
-                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Assigned Staff / Agent</td>
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Created By</td>
+                <td className="w-1/4 font-medium text-slate-900 p-2 border-r border-slate-200">
+                  {lead.createdBy
+                    ? `${lead.createdBy.name} (${
+                        (lead.createdByRole || lead.createdBy.role) === 'SUPER_ADMIN'
+                          ? 'Super Admin'
+                          : (lead.createdByRole || lead.createdBy.role).charAt(0) +
+                            (lead.createdByRole || lead.createdBy.role).slice(1).toLowerCase()
+                      })`
+                    : 'Unavailable'}
+                </td>
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Created On</td>
+                <td className="w-1/4 p-2 text-slate-800">{formatDateTime(lead.createdAt)}</td>
+              </tr>
+              <tr className="border-b border-slate-200">
+                <td className="w-1/4 font-semibold text-slate-600 bg-slate-50/80 p-2 border-r border-slate-200">Assigned Staff</td>
                 <td className="w-1/4 font-medium text-slate-900 p-2 border-r border-slate-200">
                   {lead.calledBy ? `${lead.calledBy.name} (${lead.calledBy.role})` : 'Unassigned'}
                 </td>
@@ -523,17 +542,46 @@ export default function LeadDetailPage() {
                     {lead.studentPlace}
                   </span>
                 )}
-                <span className="flex items-center gap-1 text-slate-400">
-                  <Clock className="h-3.5 w-3.5" />
-                  Created {formatDate(lead.createdAt)}
+                <span className="flex items-center gap-1 text-slate-500">
+                  <Clock className="h-3.5 w-3.5 text-slate-400" />
+                  Created {formatDateTime(lead.createdAt)}
                 </span>
-                {lead.createdBy && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                    Added by {lead.createdBy.name} (
-                    {(lead.createdByRole || lead.createdBy.role).replace('_', ' ')})
-                  </span>
-                )}
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                  Created By:{' '}
+                  {lead.createdBy
+                    ? `${lead.createdBy.name} (${
+                        (lead.createdByRole || lead.createdBy.role) === 'SUPER_ADMIN'
+                          ? 'Super Admin'
+                          : (lead.createdByRole || lead.createdBy.role).charAt(0) +
+                            (lead.createdByRole || lead.createdBy.role).slice(1).toLowerCase()
+                      })`
+                    : 'Unavailable'}
+                </span>
               </div>
+              {lead.sector !== 'JOBS' && (lead.leadStatus === 'CONVERTED' || lead.student?.id) && (
+                <div className="mt-2 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-3 py-1.5 text-[11px] text-emerald-900">
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    {lead.student?.convertedBy?.id &&
+                    currentUser?.id &&
+                    lead.student.convertedBy.id === currentUser.id
+                      ? 'Student 360 was successfully created by you.'
+                      : lead.student?.convertedBy
+                        ? `Student 360 was converted by ${lead.student.convertedBy.name} (${
+                            lead.student.convertedBy.role === 'SUPER_ADMIN'
+                              ? 'Super Admin'
+                              : lead.student.convertedBy.role.charAt(0) +
+                                lead.student.convertedBy.role.slice(1).toLowerCase()
+                          }).`
+                        : 'Converted to Student 360.'}
+                  </span>
+                  {lead.student?.convertedAt && (
+                    <span className="text-emerald-700">
+                      Converted on: {formatDateTime(lead.student.convertedAt)}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Assignments Summary Cards */}
@@ -692,6 +740,20 @@ export default function LeadDetailPage() {
                     {lead.expectedJobLocation || '—'}
                   </span>
                 </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">Educational Qualification:</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.educationalQualification || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">
+                    {getQualificationSubfieldMeta(lead.educationalQualification).label}:
+                  </span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.streamSpecialisation || '—'}
+                  </span>
+                </div>
                 {lead.skills && (
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-500 font-medium">Skills:</span>
@@ -727,6 +789,12 @@ export default function LeadDetailPage() {
                   <span className="text-slate-500 font-medium">Preferred College</span>
                   <span className="font-medium text-slate-800 text-right">
                     {lead.preferredCollege || '—'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-100">
+                  <span className="text-slate-500 font-medium">College Location</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {lead.collegeLocation || '—'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-100">
@@ -838,7 +906,27 @@ export default function LeadDetailPage() {
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-100">
-              <span className="text-slate-500 font-medium">Assigned Telecaller</span>
+              <span className="text-slate-500 font-medium">Created By</span>
+              <span className="font-medium text-slate-800 text-right">
+                {lead.createdBy ? (
+                  <>
+                    {lead.createdBy.name} (
+                    {(lead.createdByRole || lead.createdBy.role) === 'SUPER_ADMIN'
+                      ? 'Super Admin'
+                      : (lead.createdByRole || lead.createdBy.role).charAt(0) +
+                        (lead.createdByRole || lead.createdBy.role).slice(1).toLowerCase()}
+                    )
+                    <span className="block text-[11px] font-normal text-slate-500">
+                      {formatDateTime(lead.createdAt)}
+                    </span>
+                  </>
+                ) : (
+                  'Unavailable'
+                )}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Assigned Staff</span>
               <span className="font-medium text-slate-800">
                 {lead.calledBy?.name || 'Unassigned'}
               </span>

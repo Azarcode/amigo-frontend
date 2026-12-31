@@ -141,7 +141,13 @@ export function ActivityTab({ student }: ActivityTabProps) {
                     <span>{formatDateTime(act.createdAt)}</span>
                     {act.performedBy && (
                       <span>
-                        &bull; By <strong className="text-slate-600 font-medium">{act.performedBy.name}</strong>
+                        &bull; By <strong className="text-slate-600 font-medium">{act.performedBy.name}</strong>{' '}
+                        (
+                        {act.performedBy.role === 'SUPER_ADMIN'
+                          ? 'Super Admin'
+                          : act.performedBy.role.charAt(0) +
+                            act.performedBy.role.slice(1).toLowerCase()}
+                        )
                       </span>
                     )}
                   </div>

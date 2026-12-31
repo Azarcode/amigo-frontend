@@ -64,22 +64,18 @@ export function StaffPerformanceSection({
 
   const series = useMemo(() => data?.series ?? [], [data?.series]);
 
-  const maxChartValue = useMemo(() => {
+  const { maxChartValue, yTicks } = useMemo(() => {
     let maxVal = 0;
     for (const point of series) {
       maxVal = Math.max(maxVal, point.overallCount, point.employeeCount ?? 0);
     }
-    if (maxVal === 0) return 4;
-    if (maxVal <= 4) return 4;
-    return Math.ceil(maxVal * 1.15);
+    const step = Math.max(1, Math.ceil(maxVal / 4));
+    const ceilMax = step * 4;
+    return {
+      maxChartValue: ceilMax,
+      yTicks: [step * 4, step * 3, step * 2, step, 0],
+    };
   }, [series]);
-
-  const yTicks = useMemo(() => {
-    const steps = 4;
-    return Array.from({ length: steps + 1 }, (_, i) =>
-      Math.round((maxChartValue / steps) * (steps - i)),
-    );
-  }, [maxChartValue]);
 
   const rangeLabel = `${startDate} to ${endDate}`;
 
@@ -89,14 +85,15 @@ export function StaffPerformanceSection({
     (p) => p.overallCount > 0 || (p.employeeCount ?? 0) > 0,
   );
 
-  // Build SVG polyline points for trend highlight (tracks employee when selected, else overall)
-  const chartWidth = Math.max(series.length * 56, 560);
-  const chartHeight = 190;
-  const padX = 28;
-  const padTop = 14;
-  const padBottom = 10;
+  // Unified SVG coordinates so Y-axis, horizontal grid lines, bars, trend nodes, and X-axis dates align cleanly
+  const chartWidth = Math.max(series.length * 52 + 64, 680);
+  const chartHeight = 230;
+  const padLeft = 38;
+  const padRight = 18;
+  const padTop = 24;
+  const padBottom = 30;
   const plotHeight = chartHeight - padTop - padBottom;
-  const plotWidth = chartWidth - padX * 2;
+  const plotWidth = chartWidth - padLeft - padRight;
 
   const getPointCoords = (
     points: StaffPerformancePoint[],
@@ -106,7 +103,7 @@ export function StaffPerformanceSection({
     const slotW = plotWidth / points.length;
     return points.map((pt, idx) => {
       const value = accessor(pt);
-      const x = padX + slotW * idx + slotW / 2;
+      const x = padLeft + slotW * idx + slotW / 2;
       const y = padTop + plotHeight - (value / maxChartValue) * plotHeight;
       return { x, y, value, point: pt };
     });
@@ -119,6 +116,17 @@ export function StaffPerformanceSection({
 
   const polylineString = (coords: { x: number; y: number }[]) =>
     coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+
+  const areaPathString = (coords: { x: number; y: number }[]) => {
+    if (coords.length < 2) return '';
+    const baseY = padTop + plotHeight;
+    const first = coords[0];
+    const last = coords[coords.length - 1];
+    const lineSegs = coords.map((c) => `L ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+    return `M ${first.x.toFixed(1)} ${baseY.toFixed(1)} ${lineSegs} L ${last.x.toFixed(1)} ${baseY.toFixed(1)} Z`;
+  };
+
+  const xLabelStride = series.length > 14 ? Math.ceil(series.length / 10) : 1;
 
   return (
     <Card className="border border-slate-200/80 shadow-xs overflow-hidden">
@@ -334,16 +342,27 @@ export function StaffPerformanceSection({
             {/* Responsive Time-Series Chart */}
             <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                   <TrendingUp className="h-3.5 w-3.5 text-rose-600" />
-                  <span>
-                    Lead Creation Trend ({rangeLabel})
-                  </span>
+                  <span>Lead Creation Trend ({rangeLabel})</span>
+                  {hoveredIndex !== null && series[hoveredIndex] && (
+                    <span className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-xs">
+                      <span className="text-slate-300">{series[hoveredIndex].label}:</span>
+                      <strong className="text-indigo-300 tabular-nums">
+                        {series[hoveredIndex].overallCount} overall
+                      </strong>
+                      {isEmployeeFiltered && data.selectedEmployee && (
+                        <strong className="text-rose-300 tabular-nums">
+                          / {series[hoveredIndex].employeeCount ?? 0} {data.selectedEmployee.name}
+                        </strong>
+                      )}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-4 text-[11px] text-slate-600">
                   <span className="inline-flex items-center gap-1.5 font-medium">
-                    <span className="h-2.5 w-2.5 rounded-xs bg-indigo-500/85 inline-block" />
+                    <span className="h-2.5 w-2.5 rounded-xs bg-indigo-500 inline-block" />
                     Overall Leads
                   </span>
                   {isEmployeeFiltered && data.selectedEmployee && (
@@ -366,191 +385,231 @@ export function StaffPerformanceSection({
                   </p>
                 </div>
               ) : (
-                <div className="relative overflow-x-auto pb-1">
-                  <div className="min-w-[520px] flex gap-2">
-                    {/* Y-Axis Scale */}
-                    <div
-                      className="flex flex-col justify-between text-[10px] font-medium text-slate-400 pr-1 py-2 select-none shrink-0 text-right w-7"
-                      style={{ height: `${chartHeight}px` }}
-                    >
-                      {yTicks.map((tick, idx) => (
-                        <span key={idx}>{tick}</span>
-                      ))}
-                    </div>
+                <div className="overflow-x-auto pb-1">
+                  <svg
+                    viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                    className="w-full min-w-[600px] h-[230px] select-none"
+                  >
+                    <defs>
+                      <linearGradient id="staffPerfOverallArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#6366f1" stopOpacity="0.22" />
+                        <stop offset="100%" stopColor="#6366f1" stopOpacity="0.01" />
+                      </linearGradient>
+                      <linearGradient id="staffPerfEmpArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#e11d48" stopOpacity="0.24" />
+                        <stop offset="100%" stopColor="#e11d48" stopOpacity="0.01" />
+                      </linearGradient>
+                    </defs>
 
-                    {/* SVG Bar + Trend Chart */}
-                    <div className="flex-1 relative">
-                      <svg
-                        viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                        className="w-full overflow-visible"
-                        style={{ height: `${chartHeight}px` }}
-                        preserveAspectRatio="none"
-                      >
-                        {/* Horizontal Grid Lines */}
-                        {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
-                          const y = padTop + plotHeight * ratio;
-                          return (
-                            <line
-                              key={idx}
-                              x1={padX / 2}
-                              x2={chartWidth - padX / 2}
-                              y1={y}
-                              y2={y}
-                              stroke="#e2e8f0"
-                              strokeDasharray={ratio === 1 ? undefined : '3 3'}
-                              strokeWidth="1"
-                            />
-                          );
-                        })}
-
-                        {/* Bars */}
-                        {series.map((point, idx) => {
-                          const slotW = plotWidth / series.length;
-                          const centerX = padX + slotW * idx + slotW / 2;
-                          const overallH = Math.max(
-                            point.overallCount > 0 ? 4 : 0,
-                            (point.overallCount / maxChartValue) * plotHeight,
-                          );
-                          const employeeVal = point.employeeCount ?? 0;
-                          const employeeH = Math.max(
-                            employeeVal > 0 ? 4 : 0,
-                            (employeeVal / maxChartValue) * plotHeight,
-                          );
-                          const barW = isEmployeeFiltered
-                            ? Math.min(16, Math.max(8, slotW * 0.28))
-                            : Math.min(26, Math.max(12, slotW * 0.48));
-                          const isHovered = hoveredIndex === idx;
-
-                          return (
-                            <g
-                              key={point.key}
-                              onMouseEnter={() => setHoveredIndex(idx)}
-                              onMouseLeave={() => setHoveredIndex(null)}
-                              className="cursor-pointer"
-                            >
-                              {/* Hover highlight column */}
-                              <rect
-                                x={padX + slotW * idx}
-                                y={padTop}
-                                width={slotW}
-                                height={plotHeight}
-                                rx={6}
-                                fill={isHovered ? '#f8fafc' : 'transparent'}
-                              />
-
-                              {/* Overall Bar */}
-                              <rect
-                                x={
-                                  isEmployeeFiltered
-                                    ? centerX - barW - 2
-                                    : centerX - barW / 2
-                                }
-                                y={padTop + plotHeight - overallH}
-                                width={barW}
-                                height={overallH}
-                                rx={3}
-                                fill={
-                                  isEmployeeFiltered
-                                    ? isHovered
-                                      ? '#4f46e5'
-                                      : '#818cf8'
-                                    : isHovered
-                                      ? '#e11d48'
-                                      : '#6366f1'
-                                }
-                                className="transition-all duration-150"
-                              />
-
-                              {/* Selected Employee Bar */}
-                              {isEmployeeFiltered && (
-                                <rect
-                                  x={centerX + 2}
-                                  y={padTop + plotHeight - employeeH}
-                                  width={barW}
-                                  height={employeeH}
-                                  rx={3}
-                                  fill={isHovered ? '#be123c' : '#e11d48'}
-                                  className="transition-all duration-150"
-                                />
-                              )}
-                            </g>
-                          );
-                        })}
-
-                        {/* Smooth Trend Line Overlay */}
-                        {!isEmployeeFiltered && overallCoords.length > 1 && (
-                          <polyline
-                            fill="none"
-                            stroke="#4338ca"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            points={polylineString(overallCoords)}
-                            className="pointer-events-none opacity-75"
+                    {/* Horizontal Grid Lines + Aligned Y-Axis Labels */}
+                    {yTicks.map((tick, idx) => {
+                      const ratio = idx / (yTicks.length - 1);
+                      const y = padTop + plotHeight * ratio;
+                      const isBaseline = tick === 0;
+                      return (
+                        <g key={`ytick-${tick}-${idx}`}>
+                          <line
+                            x1={padLeft}
+                            x2={chartWidth - padRight}
+                            y1={y}
+                            y2={y}
+                            stroke={isBaseline ? '#cbd5e1' : '#e2e8f0'}
+                            strokeDasharray={isBaseline ? undefined : '4 4'}
+                            strokeWidth="1"
                           />
-                        )}
-                        {isEmployeeFiltered && employeeCoords.length > 1 && (
-                          <polyline
-                            fill="none"
-                            stroke="#be123c"
+                          <text
+                            x={padLeft - 8}
+                            y={y + 3.5}
+                            textAnchor="end"
+                            fill="#64748b"
+                            fontSize="10"
+                            fontWeight="600"
+                          >
+                            {tick}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Subtle Area Under Active Trend */}
+                    {!isEmployeeFiltered && overallCoords.length > 1 && (
+                      <path d={areaPathString(overallCoords)} fill="url(#staffPerfOverallArea)" />
+                    )}
+                    {isEmployeeFiltered && employeeCoords.length > 1 && (
+                      <path d={areaPathString(employeeCoords)} fill="url(#staffPerfEmpArea)" />
+                    )}
+
+                    {/* Bars + Aligned X-Axis Date Labels + Count Badges */}
+                    {series.map((point, idx) => {
+                      const slotW = plotWidth / series.length;
+                      const centerX = padLeft + slotW * idx + slotW / 2;
+                      const overallH =
+                        point.overallCount > 0
+                          ? Math.max(4, (point.overallCount / maxChartValue) * plotHeight)
+                          : 0;
+                      const employeeVal = point.employeeCount ?? 0;
+                      const employeeH =
+                        employeeVal > 0
+                          ? Math.max(4, (employeeVal / maxChartValue) * plotHeight)
+                          : 0;
+                      const barW = isEmployeeFiltered
+                        ? Math.min(16, Math.max(7, slotW * 0.28))
+                        : Math.min(26, Math.max(10, slotW * 0.45));
+                      const isHovered = hoveredIndex === idx;
+                      const showXLabel =
+                        idx === 0 ||
+                        idx === series.length - 1 ||
+                        idx % xLabelStride === 0 ||
+                        isHovered;
+
+                      return (
+                        <g
+                          key={point.key}
+                          onMouseEnter={() => setHoveredIndex(idx)}
+                          onMouseLeave={() => setHoveredIndex(null)}
+                          className="cursor-pointer"
+                        >
+                          <rect
+                            x={padLeft + slotW * idx}
+                            y={padTop}
+                            width={slotW}
+                            height={plotHeight}
+                            rx={6}
+                            fill={isHovered ? '#f1f5f9' : 'transparent'}
+                          />
+
+                          {/* Overall Bar */}
+                          {overallH > 0 && (
+                            <rect
+                              x={
+                                isEmployeeFiltered
+                                  ? centerX - barW - 2
+                                  : centerX - barW / 2
+                              }
+                              y={padTop + plotHeight - overallH}
+                              width={barW}
+                              height={overallH}
+                              rx={4}
+                              fill={
+                                isEmployeeFiltered
+                                  ? isHovered
+                                    ? '#4f46e5'
+                                    : '#818cf8'
+                                  : isHovered
+                                    ? '#e11d48'
+                                    : '#6366f1'
+                              }
+                            />
+                          )}
+
+                          {/* Value Label Above Bar (Overall mode) */}
+                          {!isEmployeeFiltered && point.overallCount > 0 && (
+                            <text
+                              x={centerX}
+                              y={padTop + plotHeight - overallH - 6}
+                              textAnchor="middle"
+                              fill={isHovered ? '#be123c' : '#4338ca'}
+                              fontSize="10"
+                              fontWeight="700"
+                            >
+                              {point.overallCount}
+                            </text>
+                          )}
+
+                          {/* Selected Employee Bar */}
+                          {isEmployeeFiltered && employeeH > 0 && (
+                            <rect
+                              x={centerX + 2}
+                              y={padTop + plotHeight - employeeH}
+                              width={barW}
+                              height={employeeH}
+                              rx={4}
+                              fill={isHovered ? '#be123c' : '#e11d48'}
+                            />
+                          )}
+
+                          {isEmployeeFiltered && employeeVal > 0 && (
+                            <text
+                              x={centerX + 2 + barW / 2}
+                              y={padTop + plotHeight - employeeH - 6}
+                              textAnchor="middle"
+                              fill="#be123c"
+                              fontSize="9.5"
+                              fontWeight="700"
+                            >
+                              {employeeVal}
+                            </text>
+                          )}
+
+                          {/* Exact Center X-Axis Label */}
+                          {showXLabel && (
+                            <text
+                              x={centerX}
+                              y={padTop + plotHeight + 17}
+                              textAnchor="middle"
+                              fill={isHovered ? '#0f172a' : '#64748b'}
+                              fontSize="10"
+                              fontWeight={isHovered ? '700' : '500'}
+                            >
+                              {point.label}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+
+                    {/* Trend Line & Nodes */}
+                    {!isEmployeeFiltered && overallCoords.length > 1 && (
+                      <>
+                        <polyline
+                          fill="none"
+                          stroke="#4338ca"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          points={polylineString(overallCoords)}
+                          className="pointer-events-none"
+                        />
+                        {overallCoords.map((c, idx) => (
+                          <circle
+                            key={`dot-${c.point.key}`}
+                            cx={c.x}
+                            cy={c.y}
+                            r={hoveredIndex === idx ? 4.5 : 3}
+                            fill={hoveredIndex === idx ? '#e11d48' : '#ffffff'}
+                            stroke={hoveredIndex === idx ? '#ffffff' : '#4338ca'}
                             strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            points={polylineString(employeeCoords)}
                             className="pointer-events-none"
                           />
-                        )}
-                      </svg>
-
-                      {/* X-Axis Labels */}
-                      <div
-                        className="grid gap-1 pt-1.5 text-center"
-                        style={{
-                          gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))`,
-                        }}
-                      >
-                        {series.map((pt, idx) => (
-                          <button
-                            key={pt.key}
-                            type="button"
-                            onMouseEnter={() => setHoveredIndex(idx)}
-                            onMouseLeave={() => setHoveredIndex(null)}
-                            className={`text-[10px] leading-tight truncate cursor-pointer ${
-                              hoveredIndex === idx
-                                ? 'font-bold text-slate-900'
-                                : 'text-slate-500 font-medium'
-                            }`}
-                            title={pt.label}
-                          >
-                            {pt.label}
-                          </button>
                         ))}
-                      </div>
-
-                      {/* Tooltip Readout Bar */}
-                      {hoveredIndex !== null && series[hoveredIndex] && (
-                        <div className="mt-2 inline-flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-900 px-3 py-1.5 text-[11px] text-white shadow-sm">
-                          <span className="font-semibold text-slate-200">
-                            {series[hoveredIndex].label}
-                          </span>
-                          <span>
-                            Overall:{' '}
-                            <strong className="text-indigo-300">
-                              {series[hoveredIndex].overallCount}
-                            </strong>
-                          </span>
-                          {isEmployeeFiltered && data.selectedEmployee && (
-                            <span>
-                              {data.selectedEmployee.name}:{' '}
-                              <strong className="text-rose-300">
-                                {series[hoveredIndex].employeeCount ?? 0}
-                              </strong>
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                      </>
+                    )}
+                    {isEmployeeFiltered && employeeCoords.length > 1 && (
+                      <>
+                        <polyline
+                          fill="none"
+                          stroke="#be123c"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          points={polylineString(employeeCoords)}
+                          className="pointer-events-none"
+                        />
+                        {employeeCoords.map((c, idx) => (
+                          <circle
+                            key={`edot-${c.point.key}`}
+                            cx={c.x}
+                            cy={c.y}
+                            r={hoveredIndex === idx ? 4.5 : 3}
+                            fill={hoveredIndex === idx ? '#be123c' : '#ffffff'}
+                            stroke={hoveredIndex === idx ? '#ffffff' : '#be123c'}
+                            strokeWidth="2"
+                            className="pointer-events-none"
+                          />
+                        ))}
+                      </>
+                    )}
+                  </svg>
                 </div>
               )}
             </div>

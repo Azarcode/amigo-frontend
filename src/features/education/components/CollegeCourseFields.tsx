@@ -7,10 +7,7 @@ import {
   useCourses,
   useFeeStructures,
 } from '@/features/education/hooks/useEducation';
-import {
-  calculateStructureTotalFee,
-  findMatchingFeeStructure,
-} from '@/features/students/utils/feeStructure';
+import { findMatchingFeeStructure } from '@/features/students/utils/feeStructure';
 
 export interface CollegeCourseFieldsProps {
   collegeValue: string;
@@ -111,13 +108,12 @@ export function CollegeCourseFields({
             cname,
             academicYear,
           ) || fs;
-        const feeTotal = calculateStructureTotalFee(matchForYear);
         const yrs = matchForYear.durationYears || matchForYear.yearlyFees?.length || 1;
         options.push({
           value: cname,
           label: cname,
-          subLabel: `${selectedCollege.name} • ${yrs} ${yrs === 1 ? 'Year' : 'Years'}`,
-          badge: feeTotal > 0 ? `₹${feeTotal.toLocaleString('en-IN')}` : undefined,
+          subLabel: selectedCollege.name,
+          badge: `${yrs} ${yrs === 1 ? 'Year' : 'Years'}`,
         });
       }
     } else {
@@ -131,12 +127,12 @@ export function CollegeCourseFields({
         if (seenPairs.has(pairKey)) continue;
         seenPairs.add(pairKey);
 
-        const feeTotal = calculateStructureTotalFee(fs);
+        const yrs = fs.durationYears || fs.yearlyFees?.length || 1;
         options.push({
           value: `${cname}${COURSE_COLLEGE_DELIMITER}${colName}`,
           label: cname,
           subLabel: `Offered by: ${colName}`,
-          badge: feeTotal > 0 ? `₹${feeTotal.toLocaleString('en-IN')}` : undefined,
+          badge: `${yrs} ${yrs === 1 ? 'Year' : 'Years'}`,
         });
       }
 
@@ -196,7 +192,7 @@ export function CollegeCourseFields({
     onCollegeChange(nextCollege);
     if (!nextCollege) return;
 
-    // Clear or reconcile course if it does not belong to the newly chosen college
+    // Reconcile course if already selected, or auto-select when the college has a single course
     if (courseValue.trim()) {
       const matched = findMatchingFeeStructure(
         feeStructures,
@@ -206,9 +202,31 @@ export function CollegeCourseFields({
       );
       if (matched) {
         onCourseChange(matched.course?.name || courseValue, matched, nextCollege);
-      } else {
-        onCourseChange('', undefined, nextCollege);
+        return;
       }
+    }
+
+    const collegeOfferings = feeStructures.filter(
+      (fs: any) => fs.college?.name?.trim().toLowerCase() === nextCollege.trim().toLowerCase(),
+    );
+    const uniqueCourseKeys = Array.from(
+      new Set(
+        collegeOfferings
+          .map((fs: any) => fs.course?.name?.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    );
+    if (uniqueCourseKeys.length === 1) {
+      const soleCourseName = collegeOfferings[0].course?.name?.trim() || '';
+      const matchedSole =
+        findMatchingFeeStructure(feeStructures, nextCollege, soleCourseName, academicYear) ||
+        collegeOfferings[0];
+      onCourseChange(soleCourseName, matchedSole, nextCollege);
+      return;
+    }
+
+    if (courseValue.trim()) {
+      onCourseChange('', undefined, nextCollege);
     }
   };
 

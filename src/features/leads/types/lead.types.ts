@@ -131,6 +131,7 @@ export interface Lead {
   age?: number | null;
   gender?: Gender | null;
   preferredCollege?: string | null;
+  collegeLocation?: string | null;
   budgetRange?: string | null;
   studyMode?: StudyMode | null;
   areaPreferred?: string | null;
@@ -186,6 +187,9 @@ export interface Lead {
   student?: {
     id: string;
     studentId: string;
+    convertedAt?: string | null;
+    convertedById?: string | null;
+    convertedBy?: AssignedStaff | null;
   } | null;
   candidate?: {
     id: string;
@@ -222,6 +226,7 @@ export interface CreateLeadDto {
   age?: number;
   gender?: Gender;
   preferredCollege?: string;
+  collegeLocation?: string;
   budgetRange?: string;
   studyMode?: StudyMode;
   areaPreferred?: string;
@@ -287,6 +292,7 @@ export interface UpdateLeadDto {
   age?: number | null;
   gender?: Gender | null;
   preferredCollege?: string;
+  collegeLocation?: string;
   budgetRange?: string;
   studyMode?: StudyMode;
   areaPreferred?: string;

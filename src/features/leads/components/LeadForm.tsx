@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -24,10 +24,10 @@ import { Textarea } from '@/components/common/Textarea';
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useUsers } from '@/features/users/hooks/useUsers';
-import { useAcademicYears } from '@/features/education/hooks/useEducation';
-import { CollegeCourseFields } from '@/features/education/components/CollegeCourseFields';
+import { useAcademicYears, useCourses } from '@/features/education/hooks/useEducation';
 import { useCreateLead, useUpdateLead } from '../hooks/useLeads';
 import { CreateLeadFormData, createLeadSchema } from '../schemas/lead.schema';
+import { leadsApi } from '../api/leads.api';
 import {
   Gender,
   Lead,
@@ -35,9 +35,11 @@ import {
   LeadSource,
   LeadStatus,
   ReferralType,
+  Sector,
   StudyMode,
 } from '../types/lead.types';
 import { LeadDocumentsSection } from './LeadDocumentsSection';
+import { LeadQualificationFields } from './LeadQualificationFields';
 import { LeadReferralSection } from './LeadReferralSection';
 import {
   LEAD_ALL_STATUS_OPTIONS,
@@ -48,9 +50,7 @@ import {
   LEAD_FOLLOW_UP_PRIORITY_OPTIONS,
   LEAD_GENDER_OPTIONS,
   LEAD_SOURCE_OPTIONS,
-  getQualificationSubfieldMeta,
 } from '../utils/leadExcel';
-import { educationApi } from '@/features/education/api/education.api';
 import { normalizeAcademicYear } from '@/lib/constants/academic-years';
 import { useBranchAccess } from '@/lib/constants/branches';
 import { getErrorMessage } from '@/lib/api/errors';
@@ -60,13 +60,15 @@ import { cn } from '@/lib/utils';
 export interface LeadFormProps {
   initialData?: Lead;
   isEditing?: boolean;
+  initialSector?: Sector;
 }
 
-export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
+export function LeadForm({ initialData, isEditing = false, initialSector }: LeadFormProps) {
   const router = useRouter();
   const toast = useToast();
-  const { user: currentUser, isPrivileged } = useAuth();
+  const { user: currentUser, isPrivileged, activeSector } = useAuth();
   const { isSuperAdmin, accessibleBranches, defaultBranch } = useBranchAccess();
+  const targetCreateSector: Sector = initialSector || activeSector || 'EDUCATION';
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<any[] | null>(null);
 
@@ -80,7 +82,8 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
     }
 
     try {
-      const matches = await educationApi.checkDuplicateEnquiry(phone.trim(), email?.trim());
+      const currentSector = watch('sector') || targetCreateSector;
+      const matches = await leadsApi.checkDuplicate(phone.trim(), email?.trim(), currentSector);
       if (matches && matches.length > 0) {
         setDuplicateWarning(matches);
       } else {
@@ -95,6 +98,14 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
     isPrivileged ? { limit: 100 } : undefined,
   );
   const { academicYears } = useAcademicYears([initialData?.academicYear]);
+  const { data: coursesData = [] } = useCourses();
+  const courseSuggestions = useMemo(() => {
+    const names = new Set<string>();
+    for (const c of coursesData) {
+      if (c?.name?.trim()) names.add(c.name.trim());
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [coursesData]);
   const createLeadMutation = useCreateLead();
   const updateLeadMutation = useUpdateLead();
 
@@ -174,7 +185,7 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
       studentName: initialData?.studentName || '',
       phoneNumber: initialData?.phoneNumber || '',
       email: initialData?.email || '',
-      sector: initialData?.sector || 'EDUCATION',
+      sector: initialData?.sector || targetCreateSector,
       leadStatus: initialData?.leadStatus || 'NEW',
       studentPlace: initialData?.studentPlace || '',
       address: initialData?.address || '',
@@ -200,6 +211,7 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
           : '',
       gender: initialData?.gender || '',
       preferredCollege: initialData?.preferredCollege || '',
+      collegeLocation: initialData?.collegeLocation || '',
       budgetRange: initialData?.budgetRange || '',
       studyMode: initialData?.studyMode || undefined,
       areaPreferred: initialData?.areaPreferred || '',
@@ -239,8 +251,14 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
   });
 
   const selectedSector = watch('sector');
+
+  useEffect(() => {
+    if (!isEditing && targetCreateSector) {
+      setValue('sector', targetCreateSector);
+    }
+  }, [isEditing, targetCreateSector, setValue]);
   const watchedQualification = watch('educationalQualification');
-  const qualificationSubfieldMeta = getQualificationSubfieldMeta(watchedQualification);
+  const watchedStreamSpecialisation = watch('streamSpecialisation');
 
   const onSubmit = async (data: CreateLeadFormData) => {
     setErrorMsg(null);
@@ -303,7 +321,12 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
       const basePayload = {
         ...data,
         parentPhone: data.parentPhone?.trim() || undefined,
-        streamSpecialisation: data.streamSpecialisation?.trim() || undefined,
+        educationalQualification: isEditing
+          ? data.educationalQualification?.trim() || ''
+          : data.educationalQualification?.trim() || undefined,
+        streamSpecialisation: isEditing
+          ? data.streamSpecialisation?.trim() || ''
+          : data.streamSpecialisation?.trim() || undefined,
         passoutYear: data.passoutYear?.trim() ? Number(data.passoutYear.trim()) : undefined,
         percentage: data.percentage?.trim() ? Number(data.percentage.trim()) : undefined,
         universityBoard: data.universityBoard?.trim() || undefined,
@@ -311,7 +334,12 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
         additionalQualifications: data.additionalQualifications?.trim() || undefined,
         age: data.age?.trim() ? Number(data.age.trim()) : undefined,
         gender: data.gender ? (data.gender as Gender) : undefined,
-        preferredCollege: data.preferredCollege?.trim() || undefined,
+        preferredCollege: isEditing
+          ? data.preferredCollege?.trim() || ''
+          : data.preferredCollege?.trim() || undefined,
+        collegeLocation: isEditing
+          ? data.collegeLocation?.trim() || ''
+          : data.collegeLocation?.trim() || undefined,
         budgetRange: data.budgetRange?.trim() || undefined,
         assignedCounsellor: data.assignedCounsellor?.trim() || undefined,
         callOutcome: data.callOutcome?.trim() || undefined,
@@ -366,7 +394,8 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
         delete createPayload.adminIds;
         const created = await createLeadMutation.mutateAsync(createPayload);
         toast.success(`Enquiry for "${created.studentName || data.studentName}" created successfully`);
-        router.push('/leads');
+        const redirectSector = created.sector || data.sector || targetCreateSector;
+        router.push(`/leads?sector=${redirectSector}`);
       }
     } catch (err) {
       const msg = getErrorMessage(err);
@@ -385,39 +414,35 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
         </Alert>
       )}
 
-      {/* Sector Switcher Header */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
-        <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
-          Select CRM Sector
-        </label>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setValue('sector', 'EDUCATION')}
-            className={cn(
-              'flex-1 flex items-center justify-center gap-2.5 p-3 rounded-xl border text-sm font-semibold transition-all cursor-pointer',
-              selectedSector === 'EDUCATION'
-                ? 'bg-rose-50 border-rose-500 text-rose-800 ring-2 ring-rose-500/20 shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100',
-            )}
-          >
-            <GraduationCap className={cn('h-5 w-5', selectedSector === 'EDUCATION' ? 'text-rose-600' : 'text-slate-400')} />
-            <span>Education Admissions</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setValue('sector', 'JOBS')}
-            className={cn(
-              'flex-1 flex items-center justify-center gap-2.5 p-3 rounded-xl border text-sm font-semibold transition-all cursor-pointer',
-              selectedSector === 'JOBS'
-                ? 'bg-rose-50 border-rose-500 text-rose-800 ring-2 ring-rose-500/20 shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100',
-            )}
-          >
-            <Briefcase className={cn('h-5 w-5', selectedSector === 'JOBS' ? 'text-rose-600' : 'text-slate-400')} />
-            <span>Job Recruitment</span>
-          </button>
+      {/* Sector Indicator Header */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+            CRM Sector
+          </span>
+          <p className="text-sm font-semibold text-slate-900 mt-0.5">
+            {selectedSector === 'JOBS' ? 'Job Recruitment Enquiry' : 'Education Admissions Enquiry'}
+          </p>
+        </div>
+        <div
+          className={cn(
+            'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold',
+            selectedSector === 'JOBS'
+              ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800',
+          )}
+        >
+          {selectedSector === 'JOBS' ? (
+            <>
+              <Briefcase className="h-4 w-4 text-indigo-600" />
+              <span>Jobs</span>
+            </>
+          ) : (
+            <>
+              <GraduationCap className="h-4 w-4 text-rose-600" />
+              <span>Education</span>
+            </>
+          )}
         </div>
       </div>
 
@@ -540,18 +565,23 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
                 />
               </div>
 
-              <Input
-                label="Educational Qualification"
-                placeholder="e.g. Plus Two, UG, Graduate"
-                error={errors.educationalQualification?.message}
-                {...register('educationalQualification')}
-              />
-
-              <Input
-                label={qualificationSubfieldMeta.label}
-                placeholder={qualificationSubfieldMeta.placeholder}
-                error={errors.streamSpecialisation?.message}
-                {...register('streamSpecialisation')}
+              <LeadQualificationFields
+                educationalQualification={watchedQualification}
+                streamSpecialisation={watchedStreamSpecialisation}
+                onChangeQualification={(val) =>
+                  setValue('educationalQualification', val, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                onChangeStream={(val) =>
+                  setValue('streamSpecialisation', val, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                qualificationError={errors.educationalQualification?.message}
+                streamError={errors.streamSpecialisation?.message}
               />
 
               <Input
@@ -627,20 +657,35 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              <CollegeCourseFields
-                collegeLabel="Preferred College"
-                courseLabel="Interested Course"
-                collegeValue={watch('preferredCollege') || ''}
-                courseValue={watch('courseDemanded') || ''}
-                academicYear={watch('academicYear')}
-                onCollegeChange={(colName) =>
-                  setValue('preferredCollege', colName, { shouldDirty: true })
-                }
-                onCourseChange={(crsName) =>
-                  setValue('courseDemanded', crsName, { shouldDirty: true })
-                }
-                collegeError={errors.preferredCollege?.message}
-                courseError={errors.courseDemanded?.message}
+              <div>
+                <Input
+                  label="Interested Course"
+                  placeholder="e.g. B.Sc Nursing, MBA, B.Tech"
+                  list="lead-course-suggestions"
+                  error={errors.courseDemanded?.message}
+                  {...register('courseDemanded')}
+                />
+                {courseSuggestions.length > 0 && (
+                  <datalist id="lead-course-suggestions">
+                    {courseSuggestions.map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                )}
+              </div>
+
+              <Input
+                label="Preferred College"
+                placeholder="Enter college name manually"
+                error={errors.preferredCollege?.message}
+                {...register('preferredCollege')}
+              />
+
+              <Input
+                label="College Location"
+                placeholder="e.g. Bangalore, Kochi, Chennai"
+                error={errors.collegeLocation?.message}
+                {...register('collegeLocation')}
               />
 
               <Input
@@ -828,14 +873,26 @@ export function LeadForm({ initialData, isEditing = false }: LeadFormProps) {
               {...register('expectedSalary')}
             />
 
-            <Input
-              label="Educational Qualification"
-              placeholder="e.g. B.Tech CS, B.Com, Diploma"
-              error={errors.educationalQualification?.message}
-              {...register('educationalQualification')}
+            <LeadQualificationFields
+              educationalQualification={watchedQualification}
+              streamSpecialisation={watchedStreamSpecialisation}
+              onChangeQualification={(val) =>
+                setValue('educationalQualification', val, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              onChangeStream={(val) =>
+                setValue('streamSpecialisation', val, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              qualificationError={errors.educationalQualification?.message}
+              streamError={errors.streamSpecialisation?.message}
             />
 
-            <div className="sm:col-span-2">
+            <div>
               <Input
                 label="Key Skills"
                 placeholder="e.g. React, Node.js, Python, Tally, Communication"

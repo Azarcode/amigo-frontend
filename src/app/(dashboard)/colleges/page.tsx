@@ -1,28 +1,34 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  BookOpen,
   Building2,
   ChevronRight,
-  Edit2,
+  Eye,
   GraduationCap,
+  MapPin,
   Pencil,
+  Phone,
   Plus,
   Search,
   Trash2,
+  User,
+  X,
 } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
 import { Card, CardContent } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
-import { Modal } from '@/components/common/Modal';
 import { useToast } from '@/components/common/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { educationApi } from '@/features/education/api/education.api';
+import {
+  CollegeDetailsPanel,
+  formatCollegeLocation,
+} from '@/features/education/components/CollegeDetailsPanel';
+import { CollegeFormModal } from '@/features/education/components/CollegeFormModal';
 import { useColleges, useCourses } from '@/features/education/hooks/useEducation';
 import {
   calculateStructureTotalFee,
@@ -31,101 +37,146 @@ import {
 import { getErrorMessage } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 
+interface CourseOfferingRow {
+  structureId: string;
+  courseId: string;
+  courseName: string;
+  courseCode?: string | null;
+  stream?: string | null;
+  level?: string | null;
+  durationLabel: string;
+  academicYear: string;
+  totalFee: number;
+  agentCollection: number;
+  collegeId: string;
+  collegeName: string;
+  collegeCode?: string | null;
+  collegeLocation: string;
+  contactPerson?: string | null;
+  contactNumber?: string | null;
+}
+
 export default function CollegeCourseManagementPage() {
-  const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
   const { isPrivileged } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'colleges' | 'courses'>('colleges');
+  const [selectedCollegeId, setSelectedCollegeId] = useState<string | null>(null);
   const [collegeSearch, setCollegeSearch] = useState('');
-  const [courseSearch, setCourseSearch] = useState('');
 
-  const { data: collegesData, isLoading: isLoadingColleges } = useColleges({
-    limit: 300,
-    search: collegeSearch.trim() || undefined,
-  });
-  const { data: coursesList = [], isLoading: isLoadingCourses } = useCourses({
-    search: courseSearch.trim() || undefined,
-  });
+  // Section B — Find a Course state (same page, never navigates away)
+  const [isFindCourseOpen, setIsFindCourseOpen] = useState(false);
+  const [findCourseSearch, setFindCourseSearch] = useState('');
+  const [selectedCourseName, setSelectedCourseName] = useState('');
+  const findCourseInputRef = useRef<HTMLInputElement | null>(null);
 
-  const colleges = useMemo(() => collegesData?.data || [], [collegesData?.data]);
-
-  // College Modal State
+  // Add / Edit / Delete College State
   const [isCollegeModalOpen, setIsCollegeModalOpen] = useState(false);
   const [editingCollege, setEditingCollege] = useState<any | null>(null);
-  const [collegeName, setCollegeName] = useState('');
-  const [collegeCity, setCollegeCity] = useState('');
-  const [collegeState, setCollegeState] = useState('');
-  const [contactPerson, setContactPerson] = useState('');
-  const [contactNumber, setContactNumber] = useState('');
-  const [collegeEmail, setCollegeEmail] = useState('');
-  const [isSavingCollege, setIsSavingCollege] = useState(false);
   const [collegeToDelete, setCollegeToDelete] = useState<{ id: string; name: string } | null>(null);
   const [isDeletingCollege, setIsDeletingCollege] = useState(false);
 
-  // Course Modal State
-  const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
-  const [editingCourse, setEditingCourse] = useState<any | null>(null);
-  const [courseName, setCourseName] = useState('');
-  const [courseDurationYears, setCourseDurationYears] = useState<number>(3);
-  const [courseStream, setCourseStream] = useState('');
-  const [courseLevel, setCourseLevel] = useState('');
-  const [isSavingCourse, setIsSavingCourse] = useState(false);
-  const [courseToDelete, setCourseToDelete] = useState<{ id: string; name: string } | null>(null);
-  const [isDeletingCourse, setIsDeletingCourse] = useState(false);
+  const { data: collegesData, isLoading: isLoadingColleges } = useColleges({
+    limit: 500,
+    search: collegeSearch.trim() || undefined,
+  });
+  const { data: allCourses = [], isLoading: isLoadingCourses } = useCourses();
+
+  const colleges = useMemo(() => collegesData?.data || [], [collegesData?.data]);
+
+  // Distinct course dropdown options with count of colleges offering each course
+  const courseDropdownOptions = useMemo(() => {
+    const map = new Map<string, { name: string; collegeIds: Set<string> }>();
+    for (const course of allCourses) {
+      const name = course.name?.trim();
+      if (!name) continue;
+      const structures = (course.feeStructures || []).filter((fs: any) => fs.college?.id);
+      if (structures.length === 0) continue;
+
+      const key = name.toLowerCase();
+      const entry = map.get(key) || { name, collegeIds: new Set<string>() };
+      for (const fs of structures) {
+        entry.collegeIds.add(fs.college.id);
+      }
+      map.set(key, entry);
+    }
+
+    return Array.from(map.values())
+      .map((entry) => ({
+        name: entry.name,
+        collegeCount: entry.collegeIds.size,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [allCourses]);
+
+  // Flattened course -> offering college records for Find a Course
+  const allOfferings = useMemo<CourseOfferingRow[]>(() => {
+    const rows: CourseOfferingRow[] = [];
+    for (const course of allCourses) {
+      const structures = course.feeStructures || [];
+      for (const fs of structures) {
+        if (!fs.college?.id) continue;
+        const durationCount = Number(fs.durationYears || course.durationYears || 1);
+        rows.push({
+          structureId: fs.id,
+          courseId: course.id,
+          courseName: course.name,
+          courseCode: course.code,
+          stream: course.stream,
+          level: course.level,
+          durationLabel: `${durationCount} ${durationCount === 1 ? 'Year' : 'Years'}`,
+          academicYear: fs.academicYear || '2026-2027',
+          totalFee: calculateStructureTotalFee(fs),
+          agentCollection: getStructureAgentCollectionAmount(fs),
+          collegeId: fs.college.id,
+          collegeName: fs.college.name,
+          collegeCode: fs.college.code,
+          collegeLocation: formatCollegeLocation(fs.college),
+          contactPerson: fs.college.contactPerson,
+          contactNumber: fs.college.contactNumber,
+        });
+      }
+    }
+    return rows.sort(
+      (a, b) =>
+        a.courseName.localeCompare(b.courseName) || a.collegeName.localeCompare(b.collegeName),
+    );
+  }, [allCourses]);
+
+  const matchingOfferings = useMemo(() => {
+    const selectedNorm = selectedCourseName.trim().toLowerCase();
+    const searchNorm = findCourseSearch.trim().toLowerCase();
+
+    return allOfferings.filter((row) => {
+      if (selectedNorm && row.courseName.trim().toLowerCase() !== selectedNorm) {
+        return false;
+      }
+      if (!searchNorm) return true;
+
+      return (
+        row.courseName.toLowerCase().includes(searchNorm) ||
+        (row.courseCode || '').toLowerCase().includes(searchNorm) ||
+        (row.stream || '').toLowerCase().includes(searchNorm) ||
+        (row.level || '').toLowerCase().includes(searchNorm) ||
+        row.collegeName.toLowerCase().includes(searchNorm) ||
+        row.collegeLocation.toLowerCase().includes(searchNorm)
+      );
+    });
+  }, [allOfferings, selectedCourseName, findCourseSearch]);
+
+  const matchingCollegeCount = useMemo(
+    () => new Set(matchingOfferings.map((r) => r.collegeId)).size,
+    [matchingOfferings],
+  );
 
   const openAddCollegeModal = () => {
     setEditingCollege(null);
-    setCollegeName('');
-    setCollegeCity('');
-    setCollegeState('');
-    setContactPerson('');
-    setContactNumber('');
-    setCollegeEmail('');
     setIsCollegeModalOpen(true);
   };
 
   const openEditCollegeModal = (college: any) => {
     setEditingCollege(college);
-    setCollegeName(college.name || '');
-    setCollegeCity(college.city || '');
-    setCollegeState(college.state || '');
-    setContactPerson(college.contactPerson || '');
-    setContactNumber(college.contactNumber || '');
-    setCollegeEmail(college.email || '');
     setIsCollegeModalOpen(true);
-  };
-
-  const handleSaveCollege = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!collegeName.trim()) return;
-    setIsSavingCollege(true);
-    try {
-      const payload = {
-        name: collegeName.trim(),
-        city: collegeCity.trim() || undefined,
-        state: collegeState.trim() || undefined,
-        contactPerson: contactPerson.trim() || undefined,
-        contactNumber: contactNumber.trim() || undefined,
-        email: collegeEmail.trim() || undefined,
-      };
-      if (editingCollege) {
-        await educationApi.updateCollege(editingCollege.id, payload);
-        toast.success('College updated');
-      } else {
-        await educationApi.createCollege(payload);
-        toast.success('College added');
-      }
-      setIsCollegeModalOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ['education', 'colleges'] });
-      await queryClient.invalidateQueries({ queryKey: ['education', 'courses'] });
-      await queryClient.invalidateQueries({ queryKey: ['education', 'fee-structures'] });
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setIsSavingCollege(false);
-    }
   };
 
   const handleConfirmDeleteCollege = async () => {
@@ -134,10 +185,15 @@ export default function CollegeCourseManagementPage() {
     try {
       await educationApi.deleteCollege(collegeToDelete.id);
       toast.success('College deleted');
+      if (selectedCollegeId === collegeToDelete.id) {
+        setSelectedCollegeId(null);
+      }
       setCollegeToDelete(null);
-      await queryClient.invalidateQueries({ queryKey: ['education', 'colleges'] });
-      await queryClient.invalidateQueries({ queryKey: ['education', 'courses'] });
-      await queryClient.invalidateQueries({ queryKey: ['education', 'fee-structures'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['education', 'colleges'] }),
+        queryClient.invalidateQueries({ queryKey: ['education', 'courses'] }),
+        queryClient.invalidateQueries({ queryKey: ['education', 'fee-structures'] }),
+      ]);
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
@@ -145,72 +201,23 @@ export default function CollegeCourseManagementPage() {
     }
   };
 
-  const openAddCourseModal = () => {
-    setEditingCourse(null);
-    setCourseName('');
-    setCourseDurationYears(3);
-    setCourseStream('');
-    setCourseLevel('');
-    setIsCourseModalOpen(true);
-  };
-
-  const openEditCourseModal = (course: any) => {
-    setEditingCourse(course);
-    setCourseName(course.name || '');
-    setCourseDurationYears(Number(course.durationYears || 1));
-    setCourseStream(course.stream || '');
-    setCourseLevel(course.level || '');
-    setIsCourseModalOpen(true);
-  };
-
-  const handleSaveCourse = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!courseName.trim()) return;
-    setIsSavingCourse(true);
-    try {
-      const payload = {
-        name: courseName.trim(),
-        durationYears: courseDurationYears,
-        stream: courseStream.trim() || undefined,
-        level: courseLevel.trim() || undefined,
-      };
-      if (editingCourse) {
-        await educationApi.updateCourse(editingCourse.id, payload);
-        toast.success('Course updated');
-      } else {
-        await educationApi.createCourse(payload);
-        toast.success('Course added');
+  const handleToggleFindCourse = () => {
+    setIsFindCourseOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setTimeout(() => findCourseInputRef.current?.focus(), 60);
       }
-      setIsCourseModalOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ['education', 'courses'] });
-      await queryClient.invalidateQueries({ queryKey: ['education', 'colleges'] });
-      await queryClient.invalidateQueries({ queryKey: ['education', 'fee-structures'] });
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setIsSavingCourse(false);
-    }
+      return next;
+    });
   };
 
-  const handleConfirmDeleteCourse = async () => {
-    if (!courseToDelete) return;
-    setIsDeletingCourse(true);
-    try {
-      await educationApi.deleteCourse(courseToDelete.id);
-      toast.success('Course deleted');
-      setCourseToDelete(null);
-      await queryClient.invalidateQueries({ queryKey: ['education', 'courses'] });
-      await queryClient.invalidateQueries({ queryKey: ['education', 'colleges'] });
-      await queryClient.invalidateQueries({ queryKey: ['education', 'fee-structures'] });
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setIsDeletingCourse(false);
-    }
+  const handleSelectCollegeFromResult = (collegeId: string) => {
+    setSelectedCollegeId(collegeId);
+    setIsFindCourseOpen(false);
   };
 
   return (
-    <div className="space-y-5 max-w-[1440px] mx-auto pb-8">
+    <div className="space-y-6 max-w-[1440px] mx-auto pb-10">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -218,22 +225,30 @@ export default function CollegeCourseManagementPage() {
             College &amp; Course Management
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Manage partner colleges, offered courses, year-wise fees, and agent collection entitlements.
+            Select a college to manage its courses and fees, or use Find a Course to locate colleges offering a course.
           </p>
         </div>
 
-        {isPrivileged && (
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            type="button"
+            size="sm"
+            variant={isFindCourseOpen ? 'primary' : 'outline'}
+            onClick={handleToggleFindCourse}
+            className={cn(
+              'h-9 text-xs font-semibold cursor-pointer',
+              isFindCourseOpen
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600'
+                : 'border-indigo-200 text-indigo-700 hover:bg-indigo-50',
+            )}
+          >
+            <Search className="h-3.5 w-3.5 mr-1.5" />
+            Find a Course
+          </Button>
+
+          {isPrivileged && (
             <Button
-              size="sm"
-              variant="outline"
-              onClick={openAddCourseModal}
-              className="h-9 text-xs font-semibold cursor-pointer"
-            >
-              <BookOpen className="h-3.5 w-3.5 mr-1.5 text-indigo-600" />
-              Add Course
-            </Button>
-            <Button
+              type="button"
               size="sm"
               onClick={openAddCollegeModal}
               className="h-9 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
@@ -241,487 +256,389 @@ export default function CollegeCourseManagementPage() {
               <Plus className="h-4 w-4 mr-1.5" />
               Add College
             </Button>
-          </div>
-        )}
-      </div>
-
-      {/* Section Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => setActiveTab('colleges')}
-          className={cn(
-            'inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer',
-            activeTab === 'colleges'
-              ? 'border-rose-600 text-rose-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800',
           )}
-        >
-          <Building2 className="h-4 w-4" />
-          Colleges ({colleges.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('courses')}
-          className={cn(
-            'inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer',
-            activeTab === 'courses'
-              ? 'border-rose-600 text-rose-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800',
-          )}
-        >
-          <GraduationCap className="h-4 w-4" />
-          Courses &amp; Offering Colleges ({coursesList.length})
-        </button>
-      </div>
-
-      {activeTab === 'colleges' ? (
-        <div className="space-y-4">
-          <div className="relative max-w-md">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={collegeSearch}
-              onChange={(e) => setCollegeSearch(e.target.value)}
-              placeholder="Search colleges by name, city, or code..."
-              className="flex h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-            />
-          </div>
-
-          <Card className="shadow-xs overflow-hidden">
-            <CardContent className="p-0">
-              {isLoadingColleges ? (
-                <div className="py-12 flex items-center justify-center">
-                  <LoadingSpinner />
-                </div>
-              ) : colleges.length === 0 ? (
-                <div className="p-12 text-center text-slate-400">
-                  <Building2 className="h-9 w-9 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-slate-600">No colleges found</p>
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {colleges.map((college: any) => {
-                    const structures = college.feeStructures || [];
-                    const uniqueCourses = Array.from(
-                      new Map(
-                        structures
-                          .filter((s: any) => s.course?.name)
-                          .map((s: any) => [s.course.id, s.course.name]),
-                      ).values(),
-                    ) as string[];
-
-                    return (
-                      <div
-                        key={college.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => router.push(`/colleges/${college.id}`)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            router.push(`/colleges/${college.id}`);
-                          }
-                        }}
-                        className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-slate-50/80 transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 mt-0.5">
-                            <Building2 className="h-4 w-4" />
-                          </div>
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-semibold text-slate-900">
-                                {college.name}
-                              </span>
-                              {college.city && (
-                                <span className="text-xs text-slate-500">
-                                  • {college.city}
-                                  {college.state ? `, ${college.state}` : ''}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                              <Badge variant="default" size="sm">
-                                {uniqueCourses.length}{' '}
-                                {uniqueCourses.length === 1 ? 'Course' : 'Courses'}
-                              </Badge>
-                              {uniqueCourses.slice(0, 5).map((cname) => (
-                                <span
-                                  key={cname}
-                                  className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[11px] font-medium"
-                                >
-                                  {cname}
-                                </span>
-                              ))}
-                              {uniqueCourses.length > 5 && (
-                                <span className="text-[11px] text-slate-500">
-                                  +{uniqueCourses.length - 5} more
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {isPrivileged && (
-                            <>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openEditCollegeModal(college);
-                                }}
-                                className="h-8 w-8 p-0 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
-                                title="Edit College"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setCollegeToDelete({ id: college.id, name: college.name });
-                                }}
-                                className="h-8 w-8 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                                title="Delete College"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </>
-                          )}
-                          <ChevronRight className="h-4 w-4 text-slate-400" />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
-      ) : (
-        <div className="space-y-4">
-          <div className="relative max-w-md">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={courseSearch}
-              onChange={(e) => setCourseSearch(e.target.value)}
-              placeholder="Search courses by name, stream, or offering college..."
-              className="flex h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-            />
-          </div>
+      </div>
 
-          <Card className="shadow-xs overflow-hidden">
-            <CardContent className="p-0">
+      {/* SECTION B — FIND A COURSE (On the Same Page) */}
+      {isFindCourseOpen && (
+        <section aria-label="Find a Course">
+          <Card className="shadow-sm border-indigo-200/80 overflow-hidden">
+            <div className="px-5 py-4 bg-indigo-50/70 border-b border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+                  <GraduationCap className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Find a Course</h2>
+                  <p className="text-[11px] text-slate-600">
+                    Search or select a course to see all colleges offering it and open any college&apos;s details.
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsFindCourseOpen(false)}
+                className="h-7 px-2 text-xs text-slate-500 hover:text-slate-800 self-start sm:self-center cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5 mr-1" />
+                Close
+              </Button>
+            </div>
+
+            <CardContent className="p-5 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div className="md:col-span-6 relative">
+                  <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    ref={findCourseInputRef}
+                    type="text"
+                    value={findCourseSearch}
+                    onChange={(e) => setFindCourseSearch(e.target.value)}
+                    placeholder="Search course name, stream, level, college, or location..."
+                    className="flex h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  />
+                </div>
+
+                <div className="md:col-span-4">
+                  <select
+                    aria-label="Select a Course"
+                    value={selectedCourseName}
+                    onChange={(e) => setSelectedCourseName(e.target.value)}
+                    className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  >
+                    <option value="">All Courses ({courseDropdownOptions.length})</option>
+                    {courseDropdownOptions.map((opt) => (
+                      <option key={opt.name} value={opt.name}>
+                        {opt.name} ({opt.collegeCount}{' '}
+                        {opt.collegeCount === 1 ? 'College' : 'Colleges'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-2 flex items-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setFindCourseSearch('');
+                      setSelectedCourseName('');
+                    }}
+                    disabled={!findCourseSearch && !selectedCourseName}
+                    className="h-10 w-full text-xs font-semibold cursor-pointer"
+                  >
+                    Clear Filter
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span>
+                  Showing <strong>{matchingOfferings.length}</strong>{' '}
+                  {matchingOfferings.length === 1 ? 'offering' : 'offerings'} across{' '}
+                  <strong>{matchingCollegeCount}</strong>{' '}
+                  {matchingCollegeCount === 1 ? 'college' : 'colleges'}
+                  {selectedCourseName ? ` for "${selectedCourseName}"` : ''}
+                </span>
+              </div>
+
               {isLoadingCourses ? (
-                <div className="py-12 flex items-center justify-center">
+                <div className="py-10 flex items-center justify-center">
                   <LoadingSpinner />
                 </div>
-              ) : coursesList.length === 0 ? (
-                <div className="p-12 text-center text-slate-400">
-                  <GraduationCap className="h-9 w-9 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-slate-600">No courses found</p>
+              ) : matchingOfferings.length === 0 ? (
+                <div className="py-10 px-4 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 space-y-2">
+                  <GraduationCap className="h-8 w-8 text-slate-300 mx-auto" />
+                  <p className="text-sm font-semibold text-slate-700">
+                    No matching colleges found for this course
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Try another course name or add the course under a college in Section A below.
+                  </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-xs text-left">
                     <thead className="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-4">Course Name</th>
-                        <th className="py-3 px-4">Duration</th>
-                        <th className="py-3 px-4">Stream / Level</th>
-                        <th className="py-3 px-4">Colleges Offering This Course</th>
-                        {isPrivileged && <th className="py-3 px-4 text-right">Actions</th>}
+                        <th className="py-3 px-4">College Name</th>
+                        <th className="py-3 px-4">College Location</th>
+                        <th className="py-3 px-4">Duration / Year</th>
+                        <th className="py-3 px-4 text-right">Total Course Fee</th>
+                        <th className="py-3 px-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {coursesList.map((course: any) => {
-                        const structures = course.feeStructures || [];
-                        return (
-                          <tr key={course.id} className="hover:bg-slate-50/70">
-                            <td className="py-3 px-4 font-semibold text-slate-900">
-                              {course.name}
-                              {course.code && (
-                                <span className="ml-2 text-[10px] font-mono text-slate-400">
-                                  {course.code}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-3 px-4 text-slate-700">
-                              {course.duration || `${course.durationYears || 1} Year`}
-                            </td>
-                            <td className="py-3 px-4 text-slate-600">
-                              {[course.stream, course.level].filter(Boolean).join(' • ') || '—'}
-                            </td>
-                            <td className="py-3 px-4">
-                              {structures.length === 0 ? (
-                                <span className="text-slate-400 italic">
-                                  Not linked to a college yet
-                                </span>
-                              ) : (
-                                <div className="flex flex-wrap gap-1.5">
-                                  {structures.map((fs: any) => {
-                                    const fee = calculateStructureTotalFee(fs);
-                                    const agentAmt = getStructureAgentCollectionAmount(fs);
-                                    return (
-                                      <button
-                                        key={fs.id}
-                                        type="button"
-                                        onClick={() =>
-                                          fs.college?.id &&
-                                          router.push(`/colleges/${fs.college.id}`)
-                                        }
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200/80 text-[11px] font-semibold cursor-pointer transition-colors"
-                                      >
-                                        <span>{fs.college?.name || 'College'}</span>
-                                        <span className="text-indigo-500">({fs.academicYear})</span>
-                                        <span className="font-mono text-slate-900">
-                                          ₹{fee.toLocaleString('en-IN')}
-                                        </span>
-                                        {agentAmt > 0 && (
-                                          <span className="text-[10px] text-amber-700 font-semibold">
-                                            • Agent: ₹{agentAmt.toLocaleString('en-IN')}
-                                          </span>
-                                        )}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </td>
-                            {isPrivileged && (
-                              <td className="py-3 px-4 text-right whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => openEditCourseModal(course)}
-                                    className="h-7 px-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
-                                    title="Edit Course"
-                                  >
-                                    <Edit2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() =>
-                                      setCourseToDelete({ id: course.id, name: course.name })
-                                    }
-                                    className="h-7 px-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50"
-                                    title="Delete Course"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </div>
-                              </td>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {matchingOfferings.map((row) => (
+                        <tr
+                          key={row.structureId}
+                          onClick={() => handleSelectCollegeFromResult(row.collegeId)}
+                          className="hover:bg-indigo-50/40 transition-colors cursor-pointer"
+                        >
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-slate-900">{row.courseName}</div>
+                            {(row.stream || row.level) && (
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                {[row.stream, row.level].filter(Boolean).join(' • ')}
+                              </div>
                             )}
-                          </tr>
-                        );
-                      })}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-slate-900">{row.collegeName}</div>
+                            {row.contactPerson && (
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                {row.contactPerson}
+                                {row.contactNumber ? ` • ${row.contactNumber}` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                              <span>{row.collegeLocation}</span>
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                            <span>{row.durationLabel}</span>
+                            <span className="ml-1.5 text-[11px] text-slate-500">
+                              ({row.academicYear})
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="font-mono font-bold text-slate-900">
+                              ₹{row.totalFee.toLocaleString('en-IN')}
+                            </div>
+                            {row.agentCollection > 0 && (
+                              <div className="text-[10px] text-amber-700 font-semibold">
+                                Agent: ₹{row.agentCollection.toLocaleString('en-IN')}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectCollegeFromResult(row.collegeId);
+                              }}
+                              className="h-7 px-2.5 text-[11px] font-semibold text-indigo-700 border-indigo-200 hover:bg-indigo-50 cursor-pointer"
+                            >
+                              <Eye className="h-3 w-3 mr-1" />
+                              View College
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
               )}
             </CardContent>
           </Card>
-        </div>
+        </section>
       )}
 
-      {/* Add / Edit College Modal */}
-      <Modal
+      {/* SECTION A — COLLEGE MANAGEMENT (College List or Selected College Details + Courses) */}
+      <section aria-label="College Management">
+        {selectedCollegeId ? (
+          <CollegeDetailsPanel
+            collegeId={selectedCollegeId}
+            onBack={() => setSelectedCollegeId(null)}
+            backLabel="Back to All Colleges"
+            onDeleted={() => setSelectedCollegeId(null)}
+          />
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900">Registered Colleges</h2>
+                <Badge variant="default" size="sm">
+                  {colleges.length}
+                </Badge>
+              </div>
+
+              <div className="relative w-full sm:max-w-md">
+                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={collegeSearch}
+                  onChange={(e) => setCollegeSearch(e.target.value)}
+                  placeholder="Search colleges by name, city, state, or code..."
+                  className="flex h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                />
+              </div>
+            </div>
+
+            <Card className="shadow-xs overflow-hidden">
+              <CardContent className="p-0">
+                {isLoadingColleges ? (
+                  <div className="py-12 flex items-center justify-center">
+                    <LoadingSpinner />
+                  </div>
+                ) : colleges.length === 0 ? (
+                  <div className="p-12 text-center text-slate-400 space-y-2">
+                    <Building2 className="h-9 w-9 text-slate-300 mx-auto" />
+                    <p className="text-sm font-semibold text-slate-600">No colleges found</p>
+                    {isPrivileged && !collegeSearch.trim() && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={openAddCollegeModal}
+                        className="mt-2 text-xs font-semibold cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1.5" />
+                        Add First College
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {colleges.map((college: any) => {
+                      const structures = college.feeStructures || [];
+                      const uniqueCourses = Array.from(
+                        new Map(
+                          structures
+                            .filter((s: any) => s.course?.name)
+                            .map((s: any) => [s.course.id, s.course.name]),
+                        ).values(),
+                      ) as string[];
+                      const location = [college.city, college.state, college.country]
+                        .filter(Boolean)
+                        .join(', ');
+
+                      return (
+                        <div
+                          key={college.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedCollegeId(college.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedCollegeId(college.id);
+                            }
+                          }}
+                          className="flex items-center justify-between gap-4 px-4 py-4 hover:bg-slate-50/80 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 mt-0.5 border border-rose-100">
+                              <Building2 className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-sm font-bold text-slate-900">
+                                  {college.name}
+                                </span>
+                                {college.code && (
+                                  <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                                    {college.code}
+                                  </span>
+                                )}
+                                {location && (
+                                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                                    <MapPin className="h-3 w-3 text-slate-400" />
+                                    {location}
+                                  </span>
+                                )}
+                              </div>
+
+                              {(college.contactPerson || college.contactNumber || college.email) && (
+                                <div className="flex items-center gap-3 flex-wrap text-[11px] text-slate-500">
+                                  {college.contactPerson && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <User className="h-3 w-3" />
+                                      {college.contactPerson}
+                                    </span>
+                                  )}
+                                  {college.contactNumber && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Phone className="h-3 w-3" />
+                                      {college.contactNumber}
+                                    </span>
+                                  )}
+                                  {college.email && <span>{college.email}</span>}
+                                </div>
+                              )}
+
+                              <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                                <Badge variant="default" size="sm">
+                                  {uniqueCourses.length}{' '}
+                                  {uniqueCourses.length === 1 ? 'Course' : 'Courses'}
+                                </Badge>
+                                {uniqueCourses.slice(0, 5).map((cname) => (
+                                  <span
+                                    key={cname}
+                                    className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[11px] font-medium"
+                                  >
+                                    {cname}
+                                  </span>
+                                ))}
+                                {uniqueCourses.length > 5 && (
+                                  <span className="text-[11px] text-slate-500">
+                                    +{uniqueCourses.length - 5} more
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isPrivileged && (
+                              <>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openEditCollegeModal(college);
+                                  }}
+                                  className="h-8 w-8 p-0 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
+                                  title="Edit College"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setCollegeToDelete({ id: college.id, name: college.name });
+                                  }}
+                                  className="h-8 w-8 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                  title="Delete College"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </>
+                            )}
+                            <ChevronRight className="h-4 w-4 text-slate-400" />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </section>
+
+      <CollegeFormModal
         isOpen={isCollegeModalOpen}
         onClose={() => setIsCollegeModalOpen(false)}
-        title={editingCollege ? `Edit College — ${editingCollege.name}` : 'Add College'}
-        maxWidth="md"
-      >
-        <form onSubmit={handleSaveCollege} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                College Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={collegeName}
-                onChange={(e) => setCollegeName(e.target.value)}
-                placeholder="e.g. Yenepoya University, Christ University"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">City</label>
-              <input
-                type="text"
-                value={collegeCity}
-                onChange={(e) => setCollegeCity(e.target.value)}
-                placeholder="e.g. Bangalore, Mangalore"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">State</label>
-              <input
-                type="text"
-                value={collegeState}
-                onChange={(e) => setCollegeState(e.target.value)}
-                placeholder="e.g. Karnataka, Kerala"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Contact Person
-              </label>
-              <input
-                type="text"
-                value={contactPerson}
-                onChange={(e) => setContactPerson(e.target.value)}
-                placeholder="Admissions coordinator"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Contact Number
-              </label>
-              <input
-                type="text"
-                value={contactNumber}
-                onChange={(e) => setContactNumber(e.target.value)}
-                placeholder="Phone number"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Email</label>
-              <input
-                type="email"
-                value={collegeEmail}
-                onChange={(e) => setCollegeEmail(e.target.value)}
-                placeholder="admissions@college.edu"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsCollegeModalOpen(false)}
-              disabled={isSavingCollege}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              isLoading={isSavingCollege}
-              className="bg-rose-600 hover:bg-rose-700 text-white"
-            >
-              {editingCollege ? 'Save Changes' : 'Save College'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Add / Edit Course Modal */}
-      <Modal
-        isOpen={isCourseModalOpen}
-        onClose={() => setIsCourseModalOpen(false)}
-        title={editingCourse ? `Edit Course — ${editingCourse.name}` : 'Add Course'}
-        maxWidth="md"
-      >
-        <form onSubmit={handleSaveCourse} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Course Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={courseName}
-                onChange={(e) => setCourseName(e.target.value)}
-                placeholder="e.g. BSc Nursing, BCA, MBA"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Duration</label>
-              <select
-                value={courseDurationYears}
-                onChange={(e) => setCourseDurationYears(Number(e.target.value))}
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              >
-                {[1, 2, 3, 4, 5].map((yrs) => (
-                  <option key={yrs} value={yrs}>
-                    {yrs} {yrs === 1 ? 'Year' : 'Years'}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Stream</label>
-              <input
-                type="text"
-                value={courseStream}
-                onChange={(e) => setCourseStream(e.target.value)}
-                placeholder="e.g. Nursing, Engineering, Commerce"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Level</label>
-              <input
-                type="text"
-                value={courseLevel}
-                onChange={(e) => setCourseLevel(e.target.value)}
-                placeholder="e.g. UG, PG, Diploma"
-                className="w-full p-2.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsCourseModalOpen(false)}
-              disabled={isSavingCourse}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              isLoading={isSavingCourse}
-              className="bg-rose-600 hover:bg-rose-700 text-white"
-            >
-              {editingCourse ? 'Save Changes' : 'Save Course'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        editingCollege={editingCollege}
+      />
 
       <ConfirmDialog
         isOpen={!!collegeToDelete}
@@ -730,27 +647,12 @@ export default function CollegeCourseManagementPage() {
         title="Delete College"
         message={
           collegeToDelete
-            ? `Delete college "${collegeToDelete.name}" and its fee structures?`
+            ? `Delete college "${collegeToDelete.name}" and its courses and fee structures?`
             : ''
         }
         confirmText="Delete"
         variant="danger"
         isLoading={isDeletingCollege}
-      />
-
-      <ConfirmDialog
-        isOpen={!!courseToDelete}
-        onClose={() => setCourseToDelete(null)}
-        onConfirm={handleConfirmDeleteCourse}
-        title="Delete Course"
-        message={
-          courseToDelete
-            ? `Delete course "${courseToDelete.name}"?`
-            : ''
-        }
-        confirmText="Delete"
-        variant="danger"
-        isLoading={isDeletingCourse}
       />
     </div>
   );

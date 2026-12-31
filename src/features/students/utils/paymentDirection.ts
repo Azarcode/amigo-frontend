@@ -1,4 +1,5 @@
 import type {
+  CollectionFilterCategory,
   PaymentCategory,
   PaymentParty,
   Student,
@@ -303,6 +304,180 @@ export interface CategorySummaryMetrics {
   paidLabel: string;
   relevantPendingAmount: number | null;
   pendingLabel: string;
+}
+
+export const COLLECTION_FILTER_OPTIONS: {
+  value: CollectionFilterCategory;
+  label: string;
+  hint: string;
+}[] = [
+  { value: 'ALL', label: 'All Collections', hint: 'All From → To transactions' },
+  {
+    value: 'STUDENT_COLLECTION',
+    label: 'Student Collection',
+    hint: 'Student → College, Student → Agent, Agent → AMIGO, Agent → College, Student → AMIGO',
+  },
+  {
+    value: 'COLLEGE_COLLECTION',
+    label: 'College Collection',
+    hint: 'AMIGO → College, Student → College, Agent → College',
+  },
+  {
+    value: 'AGENT_COLLECTION',
+    label: 'Agent Collection',
+    hint: 'Student → Agent, AMIGO → Agent',
+  },
+  {
+    value: 'AMIGO_COLLECTION',
+    label: 'Amigo Collection',
+    hint: 'Student → AMIGO, Agent → AMIGO',
+  },
+];
+
+export const COLLECTION_FILTER_LABELS: Record<CollectionFilterCategory, string> = {
+  ALL: 'All Collections',
+  STUDENT_COLLECTION: 'Student Collection',
+  COLLEGE_COLLECTION: 'College Collection',
+  AGENT_COLLECTION: 'Agent Collection',
+  AMIGO_COLLECTION: 'Amigo Collection',
+};
+
+export const COLLECTION_FILTER_PAIRS: Record<
+  Exclude<CollectionFilterCategory, 'ALL'>,
+  ReadonlyArray<readonly [PaymentParty, PaymentParty]>
+> = {
+  STUDENT_COLLECTION: [
+    ['STUDENT', 'COLLEGE'],
+    ['STUDENT', 'AGENT'],
+    ['AGENT', 'AMIGO'],
+    ['AGENT', 'COLLEGE'],
+    ['STUDENT', 'AMIGO'],
+  ],
+  COLLEGE_COLLECTION: [
+    ['AMIGO', 'COLLEGE'],
+    ['STUDENT', 'COLLEGE'],
+    ['AGENT', 'COLLEGE'],
+  ],
+  AGENT_COLLECTION: [
+    ['STUDENT', 'AGENT'],
+    ['AMIGO', 'AGENT'],
+  ],
+  AMIGO_COLLECTION: [
+    ['STUDENT', 'AMIGO'],
+    ['AGENT', 'AMIGO'],
+  ],
+};
+
+export function matchesCollectionFilter(
+  from: PaymentParty | string | null | undefined,
+  to: PaymentParty | string | null | undefined,
+  collectionCategory: CollectionFilterCategory,
+): boolean {
+  if (!collectionCategory || collectionCategory === 'ALL') {
+    return true;
+  }
+  const normFrom = normalizePaymentParty(from, 'STUDENT');
+  const normTo = normalizePaymentParty(to, 'AMIGO');
+  const pairs = COLLECTION_FILTER_PAIRS[collectionCategory];
+  return pairs.some(([expectedFrom, expectedTo]) => expectedFrom === normFrom && expectedTo === normTo);
+}
+
+export function buildCollectionSummaryMeta(
+  selectedCollection: CollectionFilterCategory,
+  metrics: {
+    totalTransactions: number;
+    totalPaymentAmount: number;
+    totalAmountReceived: number;
+    totalAmountPaid: number;
+  },
+  targets: {
+    studentPayableFee: number;
+    collegePayableFee: number;
+    agentEntitledAmount: number;
+    overallStudentBalanceDue: number;
+  },
+): CategorySummaryMetrics {
+  const { totalTransactions, totalPaymentAmount, totalAmountReceived, totalAmountPaid } =
+    metrics;
+
+  if (selectedCollection === 'STUDENT_COLLECTION') {
+    const netStudentPaid = Math.max(0, totalAmountReceived - totalAmountPaid);
+    return {
+      totalTransactions,
+      totalPaymentAmount,
+      totalAmountReceived,
+      receivedLabel: 'From Student',
+      totalAmountPaid,
+      paidLabel: 'From Agent / Other',
+      relevantPendingAmount:
+        targets.studentPayableFee > 0
+          ? Math.max(0, targets.studentPayableFee - netStudentPaid)
+          : null,
+      pendingLabel: 'Student Fee Pending',
+    };
+  }
+
+  if (selectedCollection === 'COLLEGE_COLLECTION') {
+    const netCollegePaid = Math.max(0, totalAmountPaid - totalAmountReceived);
+    return {
+      totalTransactions,
+      totalPaymentAmount,
+      totalAmountReceived,
+      receivedLabel: 'From College / Other',
+      totalAmountPaid,
+      paidLabel: 'Paid To College',
+      relevantPendingAmount:
+        targets.collegePayableFee > 0
+          ? Math.max(0, targets.collegePayableFee - netCollegePaid)
+          : null,
+      pendingLabel: 'College Payment Pending',
+    };
+  }
+
+  if (selectedCollection === 'AGENT_COLLECTION') {
+    const netAgentCollected = Math.max(0, totalAmountReceived - totalAmountPaid);
+    return {
+      totalTransactions,
+      totalPaymentAmount,
+      totalAmountReceived,
+      receivedLabel: 'Collected by Agent',
+      totalAmountPaid,
+      paidLabel: 'Remitted / Paid Out',
+      relevantPendingAmount:
+        targets.agentEntitledAmount > 0
+          ? Math.max(0, targets.agentEntitledAmount - netAgentCollected)
+          : null,
+      pendingLabel: 'Agent Collection Pending',
+    };
+  }
+
+  if (selectedCollection === 'AMIGO_COLLECTION') {
+    const netAmigoCollected = Math.max(0, totalAmountReceived - totalAmountPaid);
+    return {
+      totalTransactions,
+      totalPaymentAmount,
+      totalAmountReceived,
+      receivedLabel: 'Received by AMIGO',
+      totalAmountPaid,
+      paidLabel: 'Paid Out by AMIGO',
+      relevantPendingAmount:
+        targets.studentPayableFee > 0
+          ? Math.max(0, targets.studentPayableFee - netAmigoCollected)
+          : null,
+      pendingLabel: 'Remaining vs Payable Fee',
+    };
+  }
+
+  return {
+    totalTransactions,
+    totalPaymentAmount,
+    totalAmountReceived,
+    receivedLabel: 'Total Received',
+    totalAmountPaid,
+    paidLabel: 'Total Paid Out',
+    relevantPendingAmount: targets.overallStudentBalanceDue,
+    pendingLabel: 'Student Balance Due',
+  };
 }
 
 export function calculateCategoryPaymentSummary(

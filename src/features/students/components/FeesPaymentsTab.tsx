@@ -36,13 +36,14 @@ import { DeadlineReminderModal } from '@/features/education/components/DeadlineR
 import { useFeeStructures } from '@/features/education/hooks/useEducation';
 import { formatDate } from '@/lib/utils';
 import {
+  CollectionFilterCategory,
   FEE_YEAR_OPTIONS,
-  PaymentCategory,
   PaymentMethod,
   PaymentParty,
   Student,
   StudentPayment,
 } from '../types/student.types';
+import { useStudentPayments } from '../hooks/useStudents';
 import {
   calculateStructureTotalFee,
   findMatchingFeeStructure,
@@ -50,12 +51,14 @@ import {
   normalizeAdditionalCosts,
 } from '../utils/feeStructure';
 import {
-  calculateCategoryPaymentSummary,
+  buildCollectionSummaryMeta,
+  COLLECTION_FILTER_LABELS,
+  COLLECTION_FILTER_OPTIONS,
   formatPaymentPartyLabel,
+  matchesCollectionFilter,
   normalizePaymentParty,
   PAYMENT_CATEGORY_BADGE_CLASS,
   PAYMENT_CATEGORY_LABELS,
-  PAYMENT_CATEGORY_OPTIONS,
   PAYMENT_PARTY_BADGE_CLASS,
   PAYMENT_PARTY_OPTIONS,
   resolvePaymentCategory,
@@ -147,8 +150,9 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
   const [paymentToDelete, setPaymentToDelete] = useState<StudentPayment | null>(null);
   const [proofKeyToView, setProofKeyToView] = useState<string | null>(null);
 
-  // Category & Additional Filters
-  const [selectedCategory, setSelectedCategory] = useState<PaymentCategory | 'ALL'>('ALL');
+  // Collection Category & Additional Filters
+  const [selectedCollection, setSelectedCollection] =
+    useState<CollectionFilterCategory>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStartDate, setFilterStartDate] = useState('');
   const [filterEndDate, setFilterEndDate] = useState('');
@@ -245,26 +249,54 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
     return 'PENDING' as const;
   }, [effectiveTotalFee, effectiveTotalPaid]);
 
-  const categoryCounts = useMemo(() => {
-    const counts: Record<PaymentCategory | 'ALL', number> = {
-      ALL: allPayments.length,
-      STUDENT_PAYMENT: 0,
-      COLLEGE_PAYMENT: 0,
-      AGENT_COLLECTION: 0,
-      AMIGO_COLLECTION: 0,
-    };
-    for (const p of allPayments) {
-      const cat = resolvePaymentCategory(
-        normalizePaymentParty(p.paymentFrom, 'STUDENT'),
-        normalizePaymentParty(p.paymentTo, 'AMIGO'),
-        p.paymentCategory,
-      );
-      counts[cat] += 1;
-    }
-    return counts;
-  }, [allPayments]);
+  const paymentFilterParams = useMemo(
+    () => ({
+      ...(selectedCollection !== 'ALL' ? { collectionCategory: selectedCollection } : {}),
+      ...(filterFroms.length > 0 ? { paymentFroms: filterFroms.join(',') } : {}),
+      ...(filterTos.length > 0 ? { paymentTos: filterTos.join(',') } : {}),
+      ...(filterPaymentMethod !== 'ALL' ? { paymentMethod: filterPaymentMethod } : {}),
+      ...(filterFeeYear !== 'ALL' ? { feeYear: filterFeeYear } : {}),
+      ...(filterStartDate ? { startDate: filterStartDate } : {}),
+      ...(filterEndDate ? { endDate: filterEndDate } : {}),
+      ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
+    }),
+    [
+      selectedCollection,
+      filterFroms,
+      filterTos,
+      filterPaymentMethod,
+      filterFeeYear,
+      filterStartDate,
+      filterEndDate,
+      searchQuery,
+    ],
+  );
 
-  const filteredPayments = useMemo(() => {
+  const { data: backendPaymentsData } = useStudentPayments(student.id, {
+    ...paymentFilterParams,
+    page: currentPage,
+    limit: pageSize,
+  });
+
+  const { data: backendPrintData } = useStudentPayments(
+    student.id,
+    {
+      ...paymentFilterParams,
+      page: 1,
+      limit: 500,
+    },
+    { enabled: isPrintSelectOpen },
+  );
+
+  const yearFilterOptions = useMemo(
+    () =>
+      allPayments.some((p) => p.feeYear === 'Fifth Year')
+        ? [...FEE_YEAR_OPTIONS]
+        : FEE_YEAR_OPTIONS.filter((y) => y !== 'Fifth Year'),
+    [allPayments],
+  );
+
+  const clientFilteredPayments = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
     const startMs = filterStartDate
       ? new Date(`${filterStartDate}T00:00:00`).getTime()
@@ -278,7 +310,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
       const pTo = normalizePaymentParty(p.paymentTo, 'AMIGO');
       const pCategory = resolvePaymentCategory(pFrom, pTo, p.paymentCategory);
 
-      if (selectedCategory !== 'ALL' && pCategory !== selectedCategory) return false;
+      if (!matchesCollectionFilter(pFrom, pTo, selectedCollection)) return false;
       if (filterFroms.length > 0 && !filterFroms.includes(pFrom)) return false;
       if (filterTos.length > 0 && !filterTos.includes(pTo)) return false;
       if (filterPaymentMethod !== 'ALL' && p.paymentMethod !== filterPaymentMethod) return false;
@@ -314,7 +346,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
     });
   }, [
     allPayments,
-    selectedCategory,
+    selectedCollection,
     filterFroms,
     filterTos,
     filterPaymentMethod,
@@ -324,8 +356,45 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
     searchQuery,
   ]);
 
+  const collectionCounts = useMemo(() => {
+    if (backendPaymentsData?.collectionCounts) {
+      return backendPaymentsData.collectionCounts;
+    }
+    const baseMatched = allPayments.filter((p) => {
+      const pFrom = normalizePaymentParty(p.paymentFrom, 'STUDENT');
+      const pTo = normalizePaymentParty(p.paymentTo, 'AMIGO');
+      if (filterFroms.length > 0 && !filterFroms.includes(pFrom)) return false;
+      if (filterTos.length > 0 && !filterTos.includes(pTo)) return false;
+      if (filterPaymentMethod !== 'ALL' && p.paymentMethod !== filterPaymentMethod) return false;
+      if (filterFeeYear !== 'ALL' && (p.feeYear || '') !== filterFeeYear) return false;
+      return true;
+    });
+    return {
+      ALL: baseMatched.length,
+      STUDENT_COLLECTION: baseMatched.filter((p) =>
+        matchesCollectionFilter(p.paymentFrom, p.paymentTo, 'STUDENT_COLLECTION'),
+      ).length,
+      COLLEGE_COLLECTION: baseMatched.filter((p) =>
+        matchesCollectionFilter(p.paymentFrom, p.paymentTo, 'COLLEGE_COLLECTION'),
+      ).length,
+      AGENT_COLLECTION: baseMatched.filter((p) =>
+        matchesCollectionFilter(p.paymentFrom, p.paymentTo, 'AGENT_COLLECTION'),
+      ).length,
+      AMIGO_COLLECTION: baseMatched.filter((p) =>
+        matchesCollectionFilter(p.paymentFrom, p.paymentTo, 'AMIGO_COLLECTION'),
+      ).length,
+    };
+  }, [
+    backendPaymentsData?.collectionCounts,
+    allPayments,
+    filterFroms,
+    filterTos,
+    filterPaymentMethod,
+    filterFeeYear,
+  ]);
+
   const hasActiveFilters =
-    selectedCategory !== 'ALL' ||
+    selectedCollection !== 'ALL' ||
     searchQuery.trim().length > 0 ||
     filterStartDate.length > 0 ||
     filterEndDate.length > 0 ||
@@ -337,7 +406,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
   useEffect(() => {
     setCurrentPage(1);
   }, [
-    selectedCategory,
+    selectedCollection,
     searchQuery,
     filterStartDate,
     filterEndDate,
@@ -348,35 +417,98 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
     pageSize,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / pageSize));
-  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const filteredPayments = backendPrintData?.payments ?? clientFilteredPayments;
+  const totalMatchingCount = backendPaymentsData?.meta?.total ?? clientFilteredPayments.length;
+  const totalPages = backendPaymentsData?.meta?.totalPages ?? Math.max(1, Math.ceil(clientFilteredPayments.length / pageSize));
+  const safeCurrentPage = backendPaymentsData?.meta?.page ?? Math.min(currentPage, totalPages);
 
   const paginatedPayments = useMemo(() => {
+    if (backendPaymentsData?.payments) {
+      return backendPaymentsData.payments;
+    }
     const start = (safeCurrentPage - 1) * pageSize;
-    return filteredPayments.slice(start, start + pageSize);
-  }, [filteredPayments, safeCurrentPage, pageSize]);
+    return clientFilteredPayments.slice(start, start + pageSize);
+  }, [backendPaymentsData?.payments, clientFilteredPayments, safeCurrentPage, pageSize]);
 
-  const categorySummary = useMemo(
-    () =>
-      calculateCategoryPaymentSummary(filteredPayments, selectedCategory, {
+  const categorySummary = useMemo(() => {
+    if (backendPaymentsData?.summary) {
+      return buildCollectionSummaryMeta(
+        selectedCollection,
+        {
+          totalTransactions: backendPaymentsData.summary.totalTransactions,
+          totalPaymentAmount: backendPaymentsData.summary.totalPaymentAmount,
+          totalAmountReceived: backendPaymentsData.summary.totalAmountReceived,
+          totalAmountPaid: backendPaymentsData.summary.totalAmountPaid,
+        },
+        {
+          studentPayableFee: effectiveTotalFee,
+          collegePayableFee: matchedStructureTotalFee > 0 ? matchedStructureTotalFee : effectiveTotalFee,
+          agentEntitledAmount,
+          overallStudentBalanceDue: effectiveBalanceDue,
+        },
+      );
+    }
+
+    let totalPaymentAmount = 0;
+    let totalAmountReceived = 0;
+    let totalAmountPaid = 0;
+    for (const p of clientFilteredPayments) {
+      if (p.paymentStatus && p.paymentStatus !== 'PAID') continue;
+      const amount = Math.max(0, Number(p.amount || 0));
+      const from = normalizePaymentParty(p.paymentFrom, 'STUDENT');
+      const to = normalizePaymentParty(p.paymentTo, 'AMIGO');
+      totalPaymentAmount += amount;
+      if (selectedCollection === 'STUDENT_COLLECTION') {
+        if (from === 'STUDENT') totalAmountReceived += amount;
+        else totalAmountPaid += amount;
+      } else if (selectedCollection === 'COLLEGE_COLLECTION') {
+        if (to === 'COLLEGE') totalAmountPaid += amount;
+        else totalAmountReceived += amount;
+      } else if (selectedCollection === 'AGENT_COLLECTION') {
+        if (to === 'AGENT') totalAmountReceived += amount;
+        else totalAmountPaid += amount;
+      } else if (selectedCollection === 'AMIGO_COLLECTION') {
+        if (to === 'AMIGO') totalAmountReceived += amount;
+        else totalAmountPaid += amount;
+      } else {
+        if (to === 'AMIGO') totalAmountReceived += amount;
+        else if (to === 'COLLEGE' || from === 'AMIGO') totalAmountPaid += amount;
+        else if (to === 'AGENT' || from === 'STUDENT') totalAmountReceived += amount;
+        else totalAmountPaid += amount;
+      }
+    }
+
+    return buildCollectionSummaryMeta(
+      selectedCollection,
+      {
+        totalTransactions: clientFilteredPayments.length,
+        totalPaymentAmount,
+        totalAmountReceived,
+        totalAmountPaid,
+      },
+      {
         studentPayableFee: effectiveTotalFee,
         collegePayableFee: matchedStructureTotalFee > 0 ? matchedStructureTotalFee : effectiveTotalFee,
         agentEntitledAmount,
         overallStudentBalanceDue: effectiveBalanceDue,
-      }),
-    [
-      filteredPayments,
-      selectedCategory,
-      effectiveTotalFee,
-      matchedStructureTotalFee,
-      agentEntitledAmount,
-      effectiveBalanceDue,
-    ],
-  );
+      },
+    );
+  }, [
+    backendPaymentsData?.summary,
+    clientFilteredPayments,
+    selectedCollection,
+    effectiveTotalFee,
+    matchedStructureTotalFee,
+    agentEntitledAmount,
+    effectiveBalanceDue,
+  ]);
 
   const hasDirectionFilter = filterFroms.length > 0 || filterTos.length > 0;
 
   const combinationSummary = useMemo(() => {
+    if (backendPaymentsData?.combinationSummary) {
+      return backendPaymentsData.combinationSummary;
+    }
     const map = new Map<
       string,
       {
@@ -392,7 +524,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
     let overallTotal = 0;
     let overallCount = 0;
 
-    for (const p of filteredPayments) {
+    for (const p of clientFilteredPayments) {
       if (p.paymentStatus && p.paymentStatus !== 'PAID') continue;
       const from = normalizePaymentParty(p.paymentFrom, 'STUDENT');
       const to = normalizePaymentParty(p.paymentTo, 'AMIGO');
@@ -429,7 +561,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
       overallTotal,
       overallCount,
     };
-  }, [filteredPayments]);
+  }, [backendPaymentsData?.combinationSummary, clientFilteredPayments]);
 
   const percentagePaid =
     effectiveTotalFee > 0
@@ -437,7 +569,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
       : 0;
 
   const resetAllFilters = () => {
-    setSelectedCategory('ALL');
+    setSelectedCollection('ALL');
     setSearchQuery('');
     setFilterStartDate('');
     setFilterEndDate('');
@@ -586,9 +718,10 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
             </h1>
             <p className="text-xs text-slate-600 font-semibold mt-0.5">
               Official Student Fee Statement
-              {selectedCategory !== 'ALL'
-                ? ` • ${PAYMENT_CATEGORY_LABELS[selectedCategory]}`
+              {selectedCollection !== 'ALL'
+                ? ` • ${COLLECTION_FILTER_LABELS[selectedCollection]}`
                 : ''}
+              {filterFeeYear !== 'ALL' ? ` • ${filterFeeYear}` : ''}
             </p>
           </div>
           <div className="text-right text-xs text-slate-600">
@@ -1197,37 +1330,34 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
         {/* Category Filter Tabs, Summary Cards & Multi-Criteria Filters */}
         {allPayments.length > 0 && (
           <div className="p-5 border-b border-slate-100 bg-slate-50/50 space-y-5">
-            {/* Payment Category Filter Tabs */}
+            {/* Collection Category Filter Tabs */}
             <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                Payment Category
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                  Collection Category
+                </span>
+                <span className="text-[11px] font-medium text-slate-500">
+                  {COLLECTION_FILTER_OPTIONS.find((c) => c.value === selectedCollection)?.hint}
+                </span>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('ALL')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                    selectedCategory === 'ALL'
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  All Payments ({categoryCounts.ALL})
-                </button>
-                {PAYMENT_CATEGORY_OPTIONS.map((cat) => {
-                  const active = selectedCategory === cat.value;
+                {COLLECTION_FILTER_OPTIONS.map((col) => {
+                  const active = selectedCollection === col.value;
+                  const count = collectionCounts[col.value];
                   return (
                     <button
-                      key={cat.value}
+                      key={col.value}
                       type="button"
-                      onClick={() => setSelectedCategory(cat.value)}
+                      onClick={() => setSelectedCollection(col.value)}
                       className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                          ? col.value === 'ALL'
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                            : 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
                           : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                       }`}
                     >
-                      {cat.label} ({categoryCounts[cat.value]})
+                      {col.label} ({count})
                     </button>
                   );
                 })}
@@ -1244,9 +1374,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                   {categorySummary.totalTransactions}
                 </span>
                 <span className="text-[10px] text-slate-400 block mt-0.5">
-                  {selectedCategory === 'ALL'
-                    ? 'All Categories'
-                    : PAYMENT_CATEGORY_LABELS[selectedCategory]}
+                  {COLLECTION_FILTER_LABELS[selectedCollection]}
                 </span>
               </div>
 
@@ -1322,9 +1450,9 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                 </div>
 
                 <div className="text-xs font-medium text-slate-600">
-                  Showing <strong>{filteredPayments.length}</strong> of{' '}
+                  Showing <strong>{totalMatchingCount}</strong> of{' '}
                   <strong>{allPayments.length}</strong>{' '}
-                  {filteredPayments.length === 1 ? 'record' : 'records'}
+                  {totalMatchingCount === 1 ? 'record' : 'records'}
                 </div>
               </div>
 
@@ -1399,11 +1527,11 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                   <select
                     value={filterFeeYear}
                     onChange={(e) => setFilterFeeYear(e.target.value)}
-                    aria-label="Academic Year Filter"
+                    aria-label="Which Year Filter"
                     className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
                   >
-                    <option value="ALL">All Academic Years</option>
-                    {FEE_YEAR_OPTIONS.map((yr) => (
+                    <option value="ALL">All Years</option>
+                    {yearFilterOptions.map((yr) => (
                       <option key={yr} value={yr}>
                         {yr}
                       </option>
@@ -1578,7 +1706,7 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
               onAction={() => setIsPaymentModalOpen(true)}
             />
           </div>
-        ) : filteredPayments.length === 0 ? (
+        ) : totalMatchingCount === 0 ? (
           <div className="p-10 text-center space-y-2.5">
             <p className="text-sm font-medium text-slate-600">
               No payment records match the selected category and filters.
@@ -1760,9 +1888,9 @@ export function FeesPaymentsTab({ student }: FeesPaymentsTabProps) {
                   Showing{' '}
                   <strong>
                     {(safeCurrentPage - 1) * pageSize + 1}–
-                    {Math.min(safeCurrentPage * pageSize, filteredPayments.length)}
+                    {Math.min(safeCurrentPage * pageSize, totalMatchingCount)}
                   </strong>{' '}
-                  of <strong>{filteredPayments.length}</strong>
+                  of <strong>{totalMatchingCount}</strong>
                 </span>
                 <select
                   value={pageSize}

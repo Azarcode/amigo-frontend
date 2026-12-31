@@ -222,20 +222,25 @@ export function getQualificationSubfieldMeta(qualification?: string | null): {
     };
   }
   if (
+    normalized.includes('post graduation') ||
+    normalized.includes('postgraduate') ||
+    normalized.includes('pg') ||
+    normalized.includes('master') ||
     normalized.includes('ug') ||
     normalized.includes('degree') ||
     normalized.includes('bachelor') ||
     normalized.includes('graduate') ||
-    /\bb\.?\s?(sc|com|a|tech|ba|ca|ed)\b/i.test(normalized)
+    normalized.includes('diploma') ||
+    /\b[bm]\.?\s?(sc|com|a|tech|ba|ca|ed)\b/i.test(normalized)
   ) {
     return {
       label: 'Specialisation',
-      placeholder: 'e.g. Computer Science, Finance, Nursing',
+      placeholder: 'e.g. BSc, BCom, MBA, Computer Science',
     };
   }
   return {
     label: 'Stream / Specialisation',
-    placeholder: 'Stream (Plus Two) or Specialisation (UG)',
+    placeholder: 'Stream or Specialisation',
   };
 }
 

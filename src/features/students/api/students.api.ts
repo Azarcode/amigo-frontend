@@ -6,6 +6,7 @@ import {
   CreateManualStudentDto,
   CreateDocumentPresignedUrlDto,
   PaginatedStudentsResponse,
+  QueryStudentPaymentsParams,
   QueryStudentsParams,
   ReassignAgentDto,
   ReassignStudentAdminsDto,
@@ -15,6 +16,7 @@ import {
   StudentActivity,
   StudentDocument,
   StudentPayment,
+  StudentPaymentsResponse,
   UpdatePaymentDto,
   UpdateStatusDto,
   UpdateStudentDto,
@@ -103,6 +105,16 @@ export const studentsApi = {
 
   async deleteDocument(studentId: string, documentId: string): Promise<void> {
     await apiClient.delete(`/students/${studentId}/documents/${documentId}`);
+  },
+
+  async getPayments(
+    id: string,
+    params?: QueryStudentPaymentsParams,
+  ): Promise<StudentPaymentsResponse> {
+    const response = await apiClient.get<StudentPaymentsResponse>(`/students/${id}/payments`, {
+      params,
+    });
+    return response.data;
   },
 
   async recordPayment(id: string, dto: RecordPaymentDto): Promise<StudentPayment> {

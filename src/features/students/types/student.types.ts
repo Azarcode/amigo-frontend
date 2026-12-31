@@ -37,6 +37,13 @@ export type PaymentCategory =
   | 'AGENT_COLLECTION'
   | 'AMIGO_COLLECTION';
 
+export type CollectionFilterCategory =
+  | 'ALL'
+  | 'STUDENT_COLLECTION'
+  | 'COLLEGE_COLLECTION'
+  | 'AGENT_COLLECTION'
+  | 'AMIGO_COLLECTION';
+
 export type DocumentType =
   | 'SSLC_CERTIFICATE'
   | 'PLUS_TWO_CERTIFICATE'
@@ -61,6 +68,10 @@ export interface LeadSummaryRef {
   serialNumber: number;
   studentName: string;
   phoneNumber: string;
+  createdById?: string | null;
+  createdByRole?: string | null;
+  createdAt?: string | null;
+  createdBy?: UserSummaryRef | null;
   referralType?: string | null;
   referralPerson?: {
     id: string;
@@ -197,6 +208,11 @@ export interface Student {
   feeStatus: PaymentStatus;
 
   remarks?: string | null;
+  createdById?: string | null;
+  createdBy?: UserSummaryRef | null;
+  createdByAt?: string | null;
+  convertedById?: string | null;
+  convertedBy?: UserSummaryRef | null;
   convertedAt: string;
   createdAt: string;
   updatedAt: string;
@@ -215,9 +231,9 @@ export interface CreateManualStudentDto {
 
 export interface ConvertLeadDto {
   leadId: string;
-  name: string;
+  name?: string;
   email?: string;
-  phone: string;
+  phone?: string;
   alternatePhone?: string;
   dob?: string;
   gender?: Gender;
@@ -367,6 +383,65 @@ export interface QueryStudentsParams {
   limit?: number;
   sortBy?: 'createdAt' | 'admissionDate' | 'name' | 'studentId' | 'totalFee';
   sortOrder?: 'asc' | 'desc';
+}
+
+export interface QueryStudentPaymentsParams {
+  collectionCategory?: CollectionFilterCategory;
+  paymentCategory?: PaymentCategory;
+  paymentFrom?: PaymentParty;
+  paymentTo?: PaymentParty;
+  paymentFroms?: string;
+  paymentTos?: string;
+  paymentMethod?: PaymentMethod;
+  feeYear?: string;
+  startDate?: string;
+  endDate?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface StudentPaymentsResponse {
+  payments: StudentPayment[];
+  summary: {
+    totalFilteredAmount: number;
+    totalFilteredCount: number;
+    totalTransactions: number;
+    totalPaymentAmount: number;
+    totalAmountReceived: number;
+    totalAmountPaid: number;
+    receivedFromStudent: number;
+    amigoCollections: number;
+    paidToCollege: number;
+    paidToAgent: number;
+    refundedToStudent: number;
+  };
+  collectionCounts: {
+    ALL: number;
+    STUDENT_COLLECTION: number;
+    COLLEGE_COLLECTION: number;
+    AGENT_COLLECTION: number;
+    AMIGO_COLLECTION: number;
+  };
+  combinationSummary: {
+    rows: Array<{
+      key: string;
+      from: PaymentParty;
+      to: PaymentParty;
+      fromLabel: string;
+      toLabel: string;
+      totalAmount: number;
+      count: number;
+    }>;
+    overallTotal: number;
+    overallCount: number;
+  };
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
 }
 
 export interface PaginatedStudentsResponse {

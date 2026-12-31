@@ -80,9 +80,6 @@ export function LeadTable({
             <TableHead className="min-w-[120px] text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap">
               Follow-Up
             </TableHead>
-            <TableHead className="min-w-[115px] text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap">
-              Source
-            </TableHead>
             <TableHead className="text-right no-print text-[11px] font-bold tracking-wider text-slate-600 uppercase whitespace-nowrap">
               Actions
             </TableHead>
@@ -176,12 +173,12 @@ export function LeadTable({
                             {lead.studyMode}
                           </span>
                         )}
-                        {(lead.preferredCollege || lead.areaPreferred) && (
+                        {(lead.preferredCollege || lead.collegeLocation || lead.areaPreferred) && (
                           <span
-                            className="truncate max-w-[140px] text-[11px]"
-                            title={lead.preferredCollege || lead.areaPreferred || ''}
+                            className="truncate max-w-[180px] text-[11px]"
+                            title={[lead.preferredCollege, lead.collegeLocation || lead.areaPreferred].filter(Boolean).join(' • ')}
                           >
-                            {lead.preferredCollege || lead.areaPreferred}
+                            {[lead.preferredCollege, lead.collegeLocation].filter(Boolean).join(', ') || lead.areaPreferred}
                           </span>
                         )}
                       </div>
@@ -233,23 +230,6 @@ export function LeadTable({
                   ) : (
                     <span className="text-slate-300 text-xs">—</span>
                   )}
-                </TableCell>
-
-                {/* Source */}
-                <TableCell className="py-3.5">
-                  <div className="flex flex-col items-start gap-1">
-                    <Badge variant="default" size="sm">
-                      {lead.source}
-                    </Badge>
-                    {(lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName) && (
-                      <span
-                        className="text-[11px] text-indigo-700 font-medium truncate max-w-[140px]"
-                        title={`Referred by ${lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName}${lead.referralType ? ` (${lead.referralType})` : ''}`}
-                      >
-                        Ref: {lead.referralPerson?.name || lead.referredByAgent?.name || lead.referredByAgentName}
-                      </span>
-                    )}
-                  </div>
                 </TableCell>
 
                 {/* Actions */}

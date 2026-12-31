@@ -31,7 +31,7 @@ export interface BasicDetailsTabProps {
 }
 
 export function BasicDetailsTab({ student }: BasicDetailsTabProps) {
-  const { isSuperAdmin } = useAuth();
+  const { user: currentUser, isSuperAdmin } = useAuth();
   const toast = useToast();
   const updateStudentMutation = useUpdateStudent();
 
@@ -86,12 +86,27 @@ export function BasicDetailsTab({ student }: BasicDetailsTabProps) {
   return (
     <div className="space-y-4">
       {/* Top Banner Quick Actions */}
-      <div className="flex items-center justify-between bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-xs">
-        <div>
+      <div className="flex items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-xs">
+        <div className="space-y-0.5">
           <h3 className="text-xs font-bold text-slate-800">Student Profile Overview</h3>
           <p className="text-[11px] text-slate-500">
             Enrolled on {formatDate(student.admissionDate)}
           </p>
+          {student.convertedBy && (
+            <p className="text-[11px] text-emerald-700 font-medium">
+              {currentUser?.id && student.convertedBy.id === currentUser.id
+                ? 'Student 360 was successfully created by you.'
+                : `Student 360 was converted by ${student.convertedBy.name} (${
+                    student.convertedBy.role === 'SUPER_ADMIN'
+                      ? 'Super Admin'
+                      : student.convertedBy.role.charAt(0) +
+                        student.convertedBy.role.slice(1).toLowerCase()
+                  }).`}{' '}
+              <span className="text-slate-400 font-normal">
+                • Converted on {formatDateTime(student.convertedAt)}
+              </span>
+            </p>
+          )}
         </div>
         <Button
           size="xs"
@@ -273,9 +288,37 @@ export function BasicDetailsTab({ student }: BasicDetailsTabProps) {
               )}
 
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Assigned Counselor / Agent</span>
+                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Created By</span>
+                {student.createdBy ? (
+                  <div className="space-y-0.5">
+                    <span className="font-semibold text-slate-900 block">
+                      {student.createdBy.name} (
+                      {student.createdBy.role === 'SUPER_ADMIN'
+                        ? 'Super Admin'
+                        : student.createdBy.role.charAt(0) +
+                          student.createdBy.role.slice(1).toLowerCase()}
+                      )
+                    </span>
+                    <span className="text-[10px] text-slate-400 block">
+                      {formatDateTime(student.createdByAt || student.createdAt)}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-slate-400 italic text-[11px]">Unavailable</span>
+                )}
+              </div>
+
+              <div>
+                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Assigned Staff</span>
                 <span className="font-semibold text-slate-800">
-                  {student.assignedAgent ? `${student.assignedAgent.name} (${student.assignedAgent.role})` : 'Unassigned'}
+                  {student.assignedAgent
+                    ? `${student.assignedAgent.name} (${
+                        student.assignedAgent.role === 'SUPER_ADMIN'
+                          ? 'Super Admin'
+                          : student.assignedAgent.role.charAt(0) +
+                            student.assignedAgent.role.slice(1).toLowerCase()
+                      })`
+                    : 'Unassigned'}
                 </span>
               </div>
 

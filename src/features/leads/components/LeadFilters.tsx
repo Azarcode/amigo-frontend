@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Briefcase, Filter, GraduationCap, LayoutGrid, RotateCcw, Search } from 'lucide-react';
+import { Briefcase, Filter, GraduationCap, RotateCcw, Search } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { DatePicker } from '@/components/common/DatePicker';
 import { Input } from '@/components/common/Input';
@@ -60,50 +60,27 @@ export function LeadFilters({
 
   return (
     <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4 mb-5">
-      {/* Top Bar: Sector Tabs + Search */}
+      {/* Top Bar: Active Sector Indicator + Search */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
-        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-fit">
-          <button
-            type="button"
-            onClick={() => onFilterChange({ sector: undefined, page: 1 })}
-            className={cn(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-              filters.sector === undefined
-                ? 'bg-white text-slate-900 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900',
-            )}
-          >
-            <LayoutGrid className="h-3.5 w-3.5 text-slate-500" />
-            <span>All Sectors</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onFilterChange({ sector: 'EDUCATION', page: 1 })}
-            className={cn(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-              filters.sector === 'EDUCATION'
-                ? 'bg-rose-600 text-white shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900',
-            )}
-          >
-            <GraduationCap className="h-3.5 w-3.5" />
-            <span>Education</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onFilterChange({ sector: 'JOBS', page: 1 })}
-            className={cn(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-              filters.sector === 'JOBS'
-                ? 'bg-rose-600 text-white shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900',
-            )}
-          >
-            <Briefcase className="h-3.5 w-3.5" />
-            <span>Jobs</span>
-          </button>
+        <div
+          className={cn(
+            'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold w-fit',
+            filters.sector === 'JOBS'
+              ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800',
+          )}
+        >
+          {filters.sector === 'JOBS' ? (
+            <>
+              <Briefcase className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Job Enquiries</span>
+            </>
+          ) : (
+            <>
+              <GraduationCap className="h-3.5 w-3.5 text-rose-600" />
+              <span>Education Enquiries</span>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-1 lg:max-w-md">

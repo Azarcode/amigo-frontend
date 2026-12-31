@@ -38,6 +38,7 @@ export function EducationDashboard() {
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [selectedYear, setSelectedYear] = useState('ALL');
   const [selectedCounsellor, setSelectedCounsellor] = useState('ALL');
+  const [hoveredStage, setHoveredStage] = useState<string | null>(null);
   const { academicYears } = useAcademicYears(selectedYear !== 'ALL' ? [selectedYear] : undefined);
 
   const effectiveBranch =
@@ -320,94 +321,10 @@ export function EducationDashboard() {
         </Link>
       </div>
 
-      {/* Enquiry Conversion Funnel & Status Breakdown */}
-      <Card className="shadow-2xs">
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-rose-600" />
-            <CardTitle className="text-sm font-bold text-slate-900">
-              Enquiry Pipeline Status Breakdown
-            </CardTitle>
-          </div>
-          <span className="text-xs text-slate-500 font-medium">
-            Total Pipeline: <b className="text-slate-900">{totalStatusCount}</b>
-          </span>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {/* Progress Distribution Bar */}
-          <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden flex">
-            {totalStatusCount > 0 ? (
-              <>
-                <div
-                  style={{ width: `${((statusBreakdown.HOT || 0) / totalStatusCount) * 100}%` }}
-                  className="bg-rose-500 h-full"
-                  title={`HOT: ${statusBreakdown.HOT || 0}`}
-                />
-                <div
-                  style={{ width: `${((statusBreakdown.WARM || 0) / totalStatusCount) * 100}%` }}
-                  className="bg-amber-500 h-full"
-                  title={`WARM: ${statusBreakdown.WARM || 0}`}
-                />
-                <div
-                  style={{ width: `${((statusBreakdown.NEW || 0) / totalStatusCount) * 100}%` }}
-                  className="bg-blue-500 h-full"
-                  title={`NEW: ${statusBreakdown.NEW || 0}`}
-                />
-                <div
-                  style={{ width: `${((statusBreakdown.COLD || 0) / totalStatusCount) * 100}%` }}
-                  className="bg-slate-400 h-full"
-                  title={`COLD: ${statusBreakdown.COLD || 0}`}
-                />
-                <div
-                  style={{ width: `${((statusBreakdown.CONVERTED || 0) / totalStatusCount) * 100}%` }}
-                  className="bg-emerald-500 h-full"
-                  title={`CONVERTED: ${statusBreakdown.CONVERTED || 0}`}
-                />
-                <div
-                  style={{ width: `${((statusBreakdown.LOST || 0) / totalStatusCount) * 100}%` }}
-                  className="bg-rose-900 h-full"
-                  title={`LOST: ${statusBreakdown.LOST || 0}`}
-                />
-              </>
-            ) : (
-              <div className="w-full bg-slate-200 h-full" />
-            )}
-          </div>
-
-          {/* Status Badges */}
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center text-xs">
-            <div className="p-2 rounded-xl bg-blue-50 border border-blue-100">
-              <span className="text-[10px] uppercase font-bold text-blue-600 block">New</span>
-              <span className="text-base font-black text-blue-900">{statusBreakdown.NEW || 0}</span>
-            </div>
-            <div className="p-2 rounded-xl bg-rose-50 border border-rose-100">
-              <span className="text-[10px] uppercase font-bold text-rose-600 block">Hot</span>
-              <span className="text-base font-black text-rose-900">{statusBreakdown.HOT || 0}</span>
-            </div>
-            <div className="p-2 rounded-xl bg-amber-50 border border-amber-100">
-              <span className="text-[10px] uppercase font-bold text-amber-600 block">Warm</span>
-              <span className="text-base font-black text-amber-900">{statusBreakdown.WARM || 0}</span>
-            </div>
-            <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-[10px] uppercase font-bold text-slate-600 block">Cold</span>
-              <span className="text-base font-black text-slate-900">{statusBreakdown.COLD || 0}</span>
-            </div>
-            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100">
-              <span className="text-[10px] uppercase font-bold text-emerald-600 block">Converted</span>
-              <span className="text-base font-black text-emerald-900">{statusBreakdown.CONVERTED || 0}</span>
-            </div>
-            <div className="p-2 rounded-xl bg-slate-100 border border-slate-200">
-              <span className="text-[10px] uppercase font-bold text-slate-500 block">Lost</span>
-              <span className="text-base font-black text-slate-700">{statusBreakdown.LOST || 0}</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Notifications & Live Action Center */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Pending Follow-ups & Reminders */}
-        <Card className="shadow-xs">
+      {/* Live Action Center & Compact Enquiry Pipeline Donut Chart */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left: Pending Follow-ups & Reminders */}
+        <Card className="lg:col-span-8 shadow-xs flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-amber-600" />
@@ -421,9 +338,9 @@ export function EducationDashboard() {
               </span>
             </Link>
           </CardHeader>
-          <CardContent className="pt-3">
+          <CardContent className="pt-3 flex-1 flex flex-col justify-center">
             {reminders.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400">
+              <div className="p-6 text-center text-xs text-slate-400">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-2" />
                 No overdue or today follow-up reminders pending!
               </div>
@@ -480,192 +397,376 @@ export function EducationDashboard() {
           </CardContent>
         </Card>
 
-        {/* Milestones, Entrance Exams & Pending Documents */}
-        <div className="space-y-5">
-          {/* Upcoming Entrance & Milestone Alerts */}
-          <Card className="shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-rose-600" />
-                <CardTitle className="text-sm font-bold text-slate-900">
-                  Entrance & Academic Milestones
-                </CardTitle>
-              </div>
-              <Link href="/notifications">
-                <span className="text-xs font-semibold text-rose-600 hover:underline">
-                  Manage Alerts
-                </span>
-              </Link>
-            </CardHeader>
-            <CardContent className="pt-3">
-              {notifications.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-400">
-                  No upcoming notifications scheduled.
+        {/* Right: Compact Enquiry Pipeline Circle/Donut Chart */}
+        {(() => {
+          const pipelineStages = [
+            {
+              key: 'NEW',
+              label: 'New',
+              count: statusBreakdown.NEW || 0,
+              color: '#3b82f6',
+              dotCls: 'bg-blue-500',
+              textCls: 'text-blue-700',
+              pillCls: 'border-blue-100 bg-blue-50/40 hover:border-blue-300',
+            },
+            {
+              key: 'HOT',
+              label: 'Hot',
+              count: statusBreakdown.HOT || 0,
+              color: '#f43f5e',
+              dotCls: 'bg-rose-500',
+              textCls: 'text-rose-700',
+              pillCls: 'border-rose-100 bg-rose-50/40 hover:border-rose-300',
+            },
+            {
+              key: 'WARM',
+              label: 'Warm',
+              count: statusBreakdown.WARM || 0,
+              color: '#f59e0b',
+              dotCls: 'bg-amber-500',
+              textCls: 'text-amber-700',
+              pillCls: 'border-amber-100 bg-amber-50/40 hover:border-amber-300',
+            },
+            {
+              key: 'COLD',
+              label: 'Cold',
+              count: statusBreakdown.COLD || 0,
+              color: '#94a3b8',
+              dotCls: 'bg-slate-400',
+              textCls: 'text-slate-600',
+              pillCls: 'border-slate-200 bg-slate-50/70 hover:border-slate-300',
+            },
+            {
+              key: 'CONVERTED',
+              label: 'Converted',
+              count: statusBreakdown.CONVERTED || 0,
+              color: '#10b981',
+              dotCls: 'bg-emerald-500',
+              textCls: 'text-emerald-700',
+              pillCls: 'border-emerald-100 bg-emerald-50/40 hover:border-emerald-300',
+            },
+            {
+              key: 'LOST',
+              label: 'Lost',
+              count: statusBreakdown.LOST || 0,
+              color: '#881337',
+              dotCls: 'bg-rose-900',
+              textCls: 'text-rose-900',
+              pillCls: 'border-slate-200 bg-slate-100/60 hover:border-slate-300',
+            },
+          ];
+
+          const cx = 64;
+          const cy = 64;
+          const outerR = 54;
+          const innerR = 35;
+
+          const polarToCartesian = (angleDeg: number, r: number) => {
+            const rad = ((angleDeg - 90) * Math.PI) / 180;
+            return {
+              x: cx + r * Math.cos(rad),
+              y: cy + r * Math.sin(rad),
+            };
+          };
+
+          const describeDonutSlice = (startAngle: number, endAngle: number, rOut: number, rIn: number) => {
+            const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+            const p1 = polarToCartesian(startAngle, rOut);
+            const p2 = polarToCartesian(endAngle, rOut);
+            const p3 = polarToCartesian(endAngle, rIn);
+            const p4 = polarToCartesian(startAngle, rIn);
+            return [
+              `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+              `A ${rOut} ${rOut} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+              `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+              `A ${rIn} ${rIn} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+              'Z',
+            ].join(' ');
+          };
+
+          const nonZeroStages = pipelineStages.filter((s) => s.count > 0);
+          const sliceGapDeg = nonZeroStages.length > 1 ? 2.2 : 0;
+          const totalGapDeg = nonZeroStages.length * sliceGapDeg;
+          const usableDeg = Math.max(0, 360 - totalGapDeg);
+
+          let cursorAngle = 0;
+          const arcSlices =
+            totalStatusCount > 0
+              ? nonZeroStages.map((stage) => {
+                  const rawSweep = (stage.count / totalStatusCount) * usableDeg;
+                  const startAngle = cursorAngle + sliceGapDeg / 2;
+                  const endAngle = startAngle + Math.max(rawSweep, 1.5);
+                  cursorAngle += rawSweep + sliceGapDeg;
+                  return {
+                    ...stage,
+                    startAngle,
+                    endAngle,
+                    pct: Math.round((stage.count / totalStatusCount) * 100),
+                  };
+                })
+              : [];
+
+          const activeStage = hoveredStage
+            ? pipelineStages.find((s) => s.key === hoveredStage) || null
+            : null;
+          const activeStagePct =
+            activeStage && totalStatusCount > 0
+              ? Math.round((activeStage.count / totalStatusCount) * 100)
+              : 0;
+
+          return (
+            <Card className="lg:col-span-4 shadow-xs flex flex-col">
+              <CardHeader className="pb-2.5 flex flex-row items-center justify-between border-b border-slate-100">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-rose-600" />
+                  <CardTitle className="text-sm font-bold text-slate-900">
+                    Enquiry Pipeline
+                  </CardTitle>
                 </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {notifications.slice(0, 3).map((n: any) => (
-                    <div
-                      key={n.id}
-                      className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/60 hover:border-slate-200 transition-colors"
-                    >
-                      <div className="flex items-center justify-between mb-0.5">
-                        <Badge variant="purple" className="text-[10px]">
-                          {n.category.replace('_', ' ')}
-                        </Badge>
-                        <span className="text-[11px] font-semibold text-rose-600">
-                          {formatDate(n.eventDate)}
+                <span className="text-[11px] text-slate-500 font-medium">
+                  Total: <b className="text-slate-900">{totalStatusCount}</b>
+                </span>
+              </CardHeader>
+              <CardContent className="pt-3.5 pb-3.5 flex-1 flex flex-col items-center justify-between gap-3">
+                <div className="relative h-32 w-32 shrink-0">
+                  <svg viewBox="0 0 128 128" className="h-full w-full">
+                    {totalStatusCount === 0 ? (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={(outerR + innerR) / 2}
+                        fill="none"
+                        stroke="#e2e8f0"
+                        strokeWidth={outerR - innerR}
+                      />
+                    ) : arcSlices.length === 1 ? (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={(outerR + innerR) / 2}
+                        fill="none"
+                        stroke={arcSlices[0].color}
+                        strokeWidth={outerR - innerR}
+                        onMouseEnter={() => setHoveredStage(arcSlices[0].key)}
+                        onMouseLeave={() => setHoveredStage(null)}
+                        className="cursor-pointer transition-opacity duration-150"
+                      >
+                        <title>
+                          {arcSlices[0].label}: {arcSlices[0].count} (100%)
+                        </title>
+                      </circle>
+                    ) : (
+                      arcSlices.map((slice) => {
+                        const isHovered = hoveredStage === slice.key;
+                        const isDimmed = hoveredStage !== null && !isHovered;
+                        return (
+                          <path
+                            key={slice.key}
+                            d={describeDonutSlice(
+                              slice.startAngle,
+                              slice.endAngle,
+                              isHovered ? outerR + 3 : outerR,
+                              innerR,
+                            )}
+                            fill={slice.color}
+                            opacity={isDimmed ? 0.35 : 1}
+                            onMouseEnter={() => setHoveredStage(slice.key)}
+                            onMouseLeave={() => setHoveredStage(null)}
+                            className="cursor-pointer transition-all duration-150"
+                          >
+                            <title>
+                              {slice.label}: {slice.count} ({slice.pct}%)
+                            </title>
+                          </path>
+                        );
+                      })
+                    )}
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-2 text-center">
+                    <span className="text-xl font-black text-slate-900 leading-none tabular-nums">
+                      {activeStage ? activeStage.count : totalStatusCount}
+                    </span>
+                    <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-500 mt-1 truncate max-w-[74px]">
+                      {activeStage ? `${activeStage.label} (${activeStagePct}%)` : 'Leads'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Stacked Proportional Distribution Bar */}
+                <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden flex">
+                  {totalStatusCount > 0 &&
+                    nonZeroStages.map((stage) => (
+                      <div
+                        key={`bar-${stage.key}`}
+                        style={{
+                          width: `${(stage.count / totalStatusCount) * 100}%`,
+                          backgroundColor: stage.color,
+                        }}
+                        className={`h-full transition-opacity duration-150 ${
+                          hoveredStage && hoveredStage !== stage.key ? 'opacity-30' : 'opacity-100'
+                        }`}
+                        title={`${stage.label}: ${stage.count}`}
+                      />
+                    ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 w-full">
+                  {pipelineStages.map((stage) => {
+                    const pct =
+                      totalStatusCount > 0
+                        ? Math.round((stage.count / totalStatusCount) * 100)
+                        : 0;
+                    const isHovered = hoveredStage === stage.key;
+                    return (
+                      <Link
+                        key={stage.key}
+                        href={`/leads?leadStatus=${stage.key}`}
+                        onMouseEnter={() => setHoveredStage(stage.key)}
+                        onMouseLeave={() => setHoveredStage(null)}
+                        className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 transition-all ${stage.pillCls} ${
+                          isHovered ? 'ring-1 ring-slate-300 shadow-2xs' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className={`h-2 w-2 rounded-full shrink-0 ${stage.dotCls}`} />
+                          <span className={`text-[11px] font-bold truncate ${stage.textCls}`}>
+                            {stage.label}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-bold text-slate-800 shrink-0 tabular-nums">
+                          {stage.count}
+                          <span className="text-[10px] font-normal text-slate-400 ml-0.5">
+                            ({pct}%)
+                          </span>
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })()}
+      </div>
+
+      {/* Milestones & Document Verification */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Upcoming Entrance & Milestone Alerts */}
+        <Card className="shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-rose-600" />
+              <CardTitle className="text-sm font-bold text-slate-900">
+                Entrance & Academic Milestones
+              </CardTitle>
+            </div>
+            <Link href="/notifications">
+              <span className="text-xs font-semibold text-rose-600 hover:underline">
+                Manage Alerts
+              </span>
+            </Link>
+          </CardHeader>
+          <CardContent className="pt-3">
+            {notifications.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-400">
+                No upcoming notifications scheduled.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {notifications.slice(0, 3).map((n: any) => (
+                  <div
+                    key={n.id}
+                    className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/60 hover:border-slate-200 transition-colors"
+                  >
+                    <div className="flex items-center justify-between mb-0.5">
+                      <Badge variant="purple" className="text-[10px]">
+                        {n.category.replace('_', ' ')}
+                      </Badge>
+                      <span className="text-[11px] font-semibold text-rose-600">
+                        {formatDate(n.eventDate)}
+                      </span>
+                    </div>
+                    <h4 className="text-xs font-bold text-slate-900 line-clamp-1">
+                      {n.title}
+                    </h4>
+                    {n.description && (
+                      <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                        {n.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Pending Documents Verification */}
+        <Card className="shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-amber-600" />
+              <CardTitle className="text-sm font-bold text-slate-900">
+                Document Verification Pipeline
+              </CardTitle>
+            </div>
+            <Link href="/documents">
+              <span className="text-xs font-semibold text-rose-600 hover:underline">
+                Documents Hub
+              </span>
+            </Link>
+          </CardHeader>
+          <CardContent className="pt-3">
+            {studentsPendingDocs.length === 0 ? (
+              <div className="p-4 text-center text-xs text-slate-400">
+                No pending document verification requests.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {studentsPendingDocs.map((std: any) => (
+                  <div
+                    key={std.id}
+                    className="p-2 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-between text-xs"
+                  >
+                    {hasFeature('students') ? (
+                      <div>
+                        <Link
+                          href={`/students/${std.id}`}
+                          className="font-bold text-slate-900 hover:text-rose-600"
+                        >
+                          {std.name}
+                        </Link>
+                        <span className="text-[11px] text-slate-500 block">
+                          {std.courseSelected || 'Course unselected'} &bull; ID: {std.studentId}
                         </span>
                       </div>
-                      <h4 className="text-xs font-bold text-slate-900 line-clamp-1">
-                        {n.title}
-                      </h4>
-                      {n.description && (
-                        <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                          {n.description}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Pending Documents Verification */}
-          <Card className="shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-amber-600" />
-                <CardTitle className="text-sm font-bold text-slate-900">
-                  Document Verification Pipeline
-                </CardTitle>
+                    ) : (
+                      <div>
+                        <span className="font-bold text-slate-900">{std.name}</span>
+                        <span className="text-[11px] text-slate-500 block">
+                          {std.courseSelected || 'Course unselected'} &bull; ID: {std.studentId}
+                        </span>
+                      </div>
+                    )}
+                    {hasFeature('students') && (
+                      <Link href={`/students/${std.id}`}>
+                        <Button variant="outline" size="sm" className="h-6 px-2 text-[10px] font-semibold">
+                          Verify Docs
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
+                ))}
               </div>
-              <Link href="/documents">
-                <span className="text-xs font-semibold text-rose-600 hover:underline">
-                  Documents Hub
-                </span>
-              </Link>
-            </CardHeader>
-            <CardContent className="pt-3">
-              {studentsPendingDocs.length === 0 ? (
-                <div className="p-4 text-center text-xs text-slate-400">
-                  No pending document verification requests.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {studentsPendingDocs.map((std: any) => (
-                    <div
-                      key={std.id}
-                      className="p-2 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-between text-xs"
-                    >
-                      {hasFeature('students') ? (
-                        <div>
-                          <Link
-                            href={`/students/${std.id}`}
-                            className="font-bold text-slate-900 hover:text-rose-600"
-                          >
-                            {std.name}
-                          </Link>
-                          <span className="text-[11px] text-slate-500 block">
-                            {std.courseSelected || 'Course unselected'} &bull; ID: {std.studentId}
-                          </span>
-                        </div>
-                      ) : (
-                        <div>
-                          <span className="font-bold text-slate-900">{std.name}</span>
-                          <span className="text-[11px] text-slate-500 block">
-                            {std.courseSelected || 'Course unselected'} &bull; ID: {std.studentId}
-                          </span>
-                        </div>
-                      )}
-                      {hasFeature('students') && (
-                        <Link href={`/students/${std.id}`}>
-                          <Button variant="outline" size="sm" className="h-6 px-2 text-[10px] font-semibold">
-                            Verify Docs
-                          </Button>
-                        </Link>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Staff Lead Creation Performance Analytics */}
       {hasFeature('staff_performance') && (
         <StaffPerformanceSection sector="EDUCATION" branch={effectiveBranch} />
       )}
-
-      {/* Counsellor Performance Overview */}
-      <Card className="shadow-xs">
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-rose-600" />
-            <CardTitle className="text-base font-bold text-slate-900">
-              Counsellor Performance Overview
-            </CardTitle>
-          </div>
-          {hasFeature('leads') && (
-            <Link href="/leads">
-              <span className="text-xs font-semibold text-rose-600 hover:underline">
-                View All Leads
-              </span>
-            </Link>
-          )}
-        </CardHeader>
-        <CardContent>
-          {counsellors.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-400">
-              No counsellor activities recorded yet.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold border-b border-slate-200">
-                  <tr>
-                    <th className="py-2.5 px-3">Counsellor Name</th>
-                    <th className="py-2.5 px-3">Role</th>
-                    <th className="py-2.5 px-3 text-center">Enquiries</th>
-                    <th className="py-2.5 px-3 text-center">Converted</th>
-                    <th className="py-2.5 px-3 text-center">Students Assigned</th>
-                    <th className="py-2.5 px-3 text-right">Conversion Rate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {counsellors.map((c: any) => (
-                    <tr key={c.id} className="hover:bg-slate-50/80">
-                      <td className="py-3 px-3 font-semibold text-slate-800">
-                        {c.name}
-                      </td>
-                      <td className="py-3 px-3 text-slate-500">
-                        <Badge variant="purple" className="text-[10px]">{c.role}</Badge>
-                      </td>
-                      <td className="py-3 px-3 text-center text-slate-600 font-medium">
-                        {c.totalEnquiries}
-                      </td>
-                      <td className="py-3 px-3 text-center font-semibold text-emerald-600">
-                        {c.converted}
-                      </td>
-                      <td className="py-3 px-3 text-center text-slate-600">
-                        {c.studentsCount}
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700">
-                          {c.conversionRate}%
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       {/* Quick Navigation Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

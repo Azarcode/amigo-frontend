@@ -19,6 +19,7 @@ import { Gender, Student, StudyMode } from '../types/student.types';
 import {
   calculateStructureTotalFee,
   findMatchingFeeStructure,
+  normalizeAdditionalCosts,
 } from '../utils/feeStructure';
 
 const editStudentSchema = z.object({
@@ -166,6 +167,7 @@ export function EditStudentModal({
     student.academicYear,
   );
   const matchedFeeTotal = calculateStructureTotalFee(matchedFeeStructure);
+  const matchedAdditionalCosts = normalizeAdditionalCosts(matchedFeeStructure?.additionalCosts);
 
   const lastSyncedPairRef = useRef<string>('');
   useEffect(() => {
@@ -385,6 +387,86 @@ export function EditStudentModal({
               error={errors.admissionDate?.message}
               {...register('admissionDate')}
             />
+          </div>
+
+          {/* Auto-populated & Editable Whole-Year Course Fee */}
+          <div className="rounded-xl border border-indigo-200/80 bg-white p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-bold text-slate-800 block">
+                  Whole-Year Course Fee
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {matchedFeeStructure
+                    ? `Auto-loaded from ${matchedFeeStructure.college?.name || watchedCollege} (${matchedFeeStructure.course?.name || watchedCourse}) — editable if required`
+                    : watchedCollege.trim()
+                      ? 'Enter or adjust the total course fee across all years'
+                      : 'Select a college & course to auto-fill all years fee'}
+                </span>
+              </div>
+              {matchedFeeStructure && matchedFeeTotal !== watchedOriginalFee && (
+                <button
+                  type="button"
+                  onClick={() => setValue('originalFee', matchedFeeTotal, { shouldDirty: true })}
+                  className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 cursor-pointer"
+                >
+                  Use College Fee (₹{matchedFeeTotal.toLocaleString('en-IN')})
+                </button>
+              )}
+            </div>
+
+            {matchedFeeStructure &&
+              ((matchedFeeStructure.yearlyFees && matchedFeeStructure.yearlyFees.length > 0) ||
+                matchedAdditionalCosts.length > 0) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {(matchedFeeStructure.yearlyFees || []).map((amt: number, idx: number) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-[11px] text-slate-700"
+                    >
+                      <span>
+                        {idx === 0 ? '1st' : idx === 1 ? '2nd' : idx === 2 ? '3rd' : `${idx + 1}th`} Yr:
+                      </span>
+                      <strong className="font-mono text-slate-900">
+                        ₹{Number(amt || 0).toLocaleString('en-IN')}
+                      </strong>
+                    </span>
+                  ))}
+                  {matchedAdditionalCosts.map((cost, idx) => (
+                    <span
+                      key={`extra-${idx}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-50/70 border border-amber-200/80 px-2 py-1 text-[11px] text-amber-800"
+                    >
+                      <span>{cost.title}:</span>
+                      <strong className="font-mono">
+                        ₹{cost.price.toLocaleString('en-IN')}
+                      </strong>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <Input
+                label="Total Course / Whole-Year Fee (₹)"
+                type="number"
+                min={0}
+                step="any"
+                placeholder="0"
+                error={errors.originalFee?.message}
+                {...register('originalFee')}
+              />
+              {matchedFeeStructure && (
+                <div className="p-2.5 rounded-lg bg-indigo-50/50 border border-indigo-100 text-xs flex items-center justify-between">
+                  <span className="text-indigo-700 font-medium">
+                    College Structure Total ({matchedFeeStructure.durationYears || matchedFeeStructure.yearlyFees?.length || 1} Yrs)
+                  </span>
+                  <strong className="font-mono text-indigo-900">
+                    ₹{matchedFeeTotal.toLocaleString('en-IN')}
+                  </strong>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
