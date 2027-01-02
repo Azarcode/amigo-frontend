@@ -2,24 +2,21 @@
 
 import React, { useState } from 'react';
 import {
-  Calendar,
   CheckCircle2,
   Clock,
-  Filter,
+  Edit2,
   Phone,
   Plus,
   Printer,
   RefreshCw,
   Search,
   Trash2,
-  User,
   Users,
   UserSquare2,
-  XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Card';
+import { Card, CardContent } from '@/components/common/Card';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { Modal } from '@/components/common/Modal';
@@ -29,6 +26,32 @@ import { useDeleteVisitor, useVisitors } from '@/features/education/hooks/useEdu
 import { educationApi } from '@/features/education/api/education.api';
 import { useBranchAccess } from '@/lib/constants/branches';
 import { formatDate } from '@/lib/utils';
+
+function toLocalDateInputValue(dateInput?: string | Date | null): string {
+  if (!dateInput) return '';
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function buildIsoForSelectedDate(dateStr: string, preserveTimeFrom?: string | Date | null): string {
+  const [yStr, mStr, dStr] = dateStr.split('-');
+  const ref = preserveTimeFrom ? new Date(preserveTimeFrom) : new Date();
+  const validRef = Number.isNaN(ref.getTime()) ? new Date() : ref;
+  const combined = new Date(
+    Number(yStr),
+    Number(mStr) - 1,
+    Number(dStr),
+    validRef.getHours(),
+    validRef.getMinutes(),
+    validRef.getSeconds(),
+    0,
+  );
+  return combined.toISOString();
+}
 
 const EDUCATION_PURPOSES = [
   'Course & Admission Enquiry',
@@ -60,14 +83,16 @@ export default function OfficeVisitorsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState('');
 
-  // New visitor modal
-  const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+  // Add / Edit visitor modal
+  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const [editingVisitor, setEditingVisitor] = useState<any>(null);
   const [isSubmittingVisitor, setIsSubmittingVisitor] = useState(false);
   const [visitorName, setVisitorName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
+  const [visitDate, setVisitDate] = useState('');
   const [purposeOfVisit, setPurposeOfVisit] = useState(visitPurposes[0]);
   const [enquiryOrStudentRef, setEnquiryOrStudentRef] = useState('');
   const [assignedStaffName, setAssignedStaffName] = useState('');
@@ -83,8 +108,10 @@ export default function OfficeVisitorsPage() {
 
   const deleteVisitorMutation = useDeleteVisitor();
 
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
   const { data: visitors, isLoading, refetch, isRefetching } = useVisitors({
     date: selectedDate || undefined,
+    tzOffsetMinutes: selectedDate ? tzOffsetMinutes : undefined,
     status: statusFilter || undefined,
     branch: branchFilter || undefined,
     sector: activeSector,
@@ -110,34 +137,76 @@ export default function OfficeVisitorsPage() {
   const inMeetingCount = visitorList.filter((v) => v.status === 'IN_MEETING').length;
   const completedCount = visitorList.filter((v) => v.status === 'COMPLETED').length;
 
-  const handleRegisterVisitor = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingVisitor(null);
+    setVisitorName('');
+    setPhoneNumber('');
+    setEmail('');
+    setVisitDate('');
+    setPurposeOfVisit(visitPurposes[0]);
+    setEnquiryOrStudentRef('');
+    setAssignedStaffName('');
+    setBranch(defaultBranch);
+    setRemarks('');
+    setIsFormModalOpen(true);
+  };
+
+  const openEditModal = (v: any) => {
+    setEditingVisitor(v);
+    setVisitorName(v.visitorName || '');
+    setPhoneNumber(v.phoneNumber || '');
+    setEmail(v.email || '');
+    setVisitDate(toLocalDateInputValue(v.visitDateTime));
+    setPurposeOfVisit(v.purposeOfVisit || visitPurposes[0]);
+    setEnquiryOrStudentRef(v.enquiryOrStudentRef || '');
+    setAssignedStaffName(v.assignedStaffName || '');
+    setBranch(v.branch || defaultBranch);
+    setRemarks(v.remarks || '');
+    setIsFormModalOpen(true);
+  };
+
+  const handleSaveVisitor = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!visitorName.trim() || !phoneNumber.trim()) return;
+    if (!visitorName.trim() || !phoneNumber.trim()) {
+      toast.error('Visitor name and phone number are required');
+      return;
+    }
+    if (!visitDate.trim()) {
+      toast.error('Date is required');
+      return;
+    }
 
     setIsSubmittingVisitor(true);
     try {
-      await educationApi.createVisitor({
+      const payload = {
         sector: activeSector,
         visitorName: visitorName.trim(),
         phoneNumber: phoneNumber.trim(),
         email: email.trim() || undefined,
         purposeOfVisit,
+        visitDateTime: buildIsoForSelectedDate(
+          visitDate.trim(),
+          editingVisitor?.visitDateTime,
+        ),
         enquiryOrStudentRef: enquiryOrStudentRef.trim() || undefined,
         assignedStaffName: assignedStaffName.trim() || undefined,
         branch,
         remarks: remarks.trim() || undefined,
-      });
-      toast.success('Visitor registered in walk-in lobby');
-      setIsRegisterOpen(false);
-      setVisitorName('');
-      setPhoneNumber('');
-      setEmail('');
-      setEnquiryOrStudentRef('');
-      setAssignedStaffName('');
-      setRemarks('');
+      };
+
+      if (editingVisitor) {
+        await educationApi.updateVisitor(editingVisitor.id, payload);
+        toast.success('Office reception record updated');
+      } else {
+        await educationApi.createVisitor(payload);
+        toast.success('Visitor registered in walk-in lobby');
+      }
+
+      setIsFormModalOpen(false);
+      setEditingVisitor(null);
       refetch();
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to register visitor');
+      toast.error(err?.message || 'Failed to save visitor record');
     } finally {
       setIsSubmittingVisitor(false);
     }
@@ -208,7 +277,7 @@ export default function OfficeVisitorsPage() {
           </Button>
           <Button
             size="sm"
-            onClick={() => setIsRegisterOpen(true)}
+            onClick={openCreateModal}
             className="bg-rose-600 hover:bg-rose-700 text-white text-xs shadow-xs"
           >
             <Plus className="h-3.5 w-3.5 mr-1" />
@@ -309,12 +378,24 @@ export default function OfficeVisitorsPage() {
                 {defaultBranch}
               </Badge>
             )}
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="text-xs py-1.5 px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-rose-500"
-            />
+            <div className="flex items-center gap-1">
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                aria-label="Filter by Date"
+                className="text-xs py-1.5 px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-rose-500"
+              />
+              {selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate('')}
+                  className="text-[11px] font-semibold text-rose-600 hover:underline px-1 cursor-pointer"
+                >
+                  All
+                </button>
+              )}
+            </div>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -338,6 +419,7 @@ export default function OfficeVisitorsPage() {
               <tr>
                 <th className="py-2.5 px-3">#</th>
                 <th className="py-2.5 px-3">Visitor Name & Phone</th>
+                <th className="py-2.5 px-3">Date</th>
                 <th className="py-2.5 px-3">Arrival Time</th>
                 <th className="py-2.5 px-3">Purpose of Visit</th>
                 <th className="py-2.5 px-3">Assigned Staff</th>
@@ -349,13 +431,13 @@ export default function OfficeVisitorsPage() {
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center">
+                  <td colSpan={9} className="py-10 text-center">
                     <LoadingSpinner />
                   </td>
                 </tr>
               ) : filteredVisitors.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400 text-xs">
+                  <td colSpan={9} className="py-10 text-center text-slate-400 text-xs">
                     No visitors found for the selected date and filters.
                   </td>
                 </tr>
@@ -371,6 +453,9 @@ export default function OfficeVisitorsPage() {
                         <Phone className="h-3 w-3 text-slate-400" />
                         {v.phoneNumber}
                       </div>
+                    </td>
+                    <td className="py-2.5 px-3 whitespace-nowrap font-medium text-slate-800">
+                      {formatDate(v.visitDateTime)}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap text-slate-700">
                       {new Date(v.visitDateTime).toLocaleTimeString([], {
@@ -417,6 +502,16 @@ export default function OfficeVisitorsPage() {
                         <Button
                           size="xs"
                           variant="outline"
+                          onClick={() => openEditModal(v)}
+                          className="h-6 px-2 text-[11px]"
+                          title="Edit Visitor Record"
+                        >
+                          <Edit2 className="h-3 w-3 mr-1" />
+                          Edit
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="outline"
                           onClick={() => {
                             setActiveVisitor(v);
                             setNewStatus(v.status);
@@ -447,14 +542,17 @@ export default function OfficeVisitorsPage() {
         </div>
       </Card>
 
-      {/* New Visitor Registration Modal */}
+      {/* Add / Edit Office Reception Modal */}
       <Modal
-        isOpen={isRegisterOpen}
-        onClose={() => setIsRegisterOpen(false)}
-        title="Walk-in Visitor Entry"
+        isOpen={isFormModalOpen}
+        onClose={() => {
+          setIsFormModalOpen(false);
+          setEditingVisitor(null);
+        }}
+        title={editingVisitor ? 'Edit Office Reception Entry' : 'Walk-in Visitor Entry'}
         size="md"
       >
-        <form onSubmit={handleRegisterVisitor} className="space-y-3">
+        <form onSubmit={handleSaveVisitor} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -516,21 +614,38 @@ export default function OfficeVisitorsPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Purpose of Visit *
-            </label>
-            <select
-              value={purposeOfVisit}
-              onChange={(e) => setPurposeOfVisit(e.target.value)}
-              className="w-full text-xs p-2 rounded-lg border border-slate-300 bg-white"
-            >
-              {visitPurposes.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Date *
+              </label>
+              <input
+                type="date"
+                required
+                value={visitDate}
+                onChange={(e) => setVisitDate(e.target.value)}
+                className="w-full text-xs p-2 rounded-lg border border-slate-300 bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Purpose of Visit *
+              </label>
+              <select
+                value={purposeOfVisit}
+                onChange={(e) => setPurposeOfVisit(e.target.value)}
+                className="w-full text-xs p-2 rounded-lg border border-slate-300 bg-white"
+              >
+                {visitPurposes.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+                {purposeOfVisit && !visitPurposes.includes(purposeOfVisit) && (
+                  <option value={purposeOfVisit}>{purposeOfVisit}</option>
+                )}
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -578,7 +693,10 @@ export default function OfficeVisitorsPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setIsRegisterOpen(false)}
+              onClick={() => {
+                setIsFormModalOpen(false);
+                setEditingVisitor(null);
+              }}
             >
               Cancel
             </Button>
@@ -589,7 +707,7 @@ export default function OfficeVisitorsPage() {
               disabled={isSubmittingVisitor}
               className="bg-rose-600 hover:bg-rose-700 text-white"
             >
-              Register Walk-in
+              {editingVisitor ? 'Save Changes' : 'Register Walk-in'}
             </Button>
           </div>
         </form>

@@ -400,6 +400,10 @@ export const educationApi = {
     const res = await apiClient.post<any>('/education/visitors', data);
     return res.data;
   },
+  updateVisitor: async (id: string, data: any) => {
+    const res = await apiClient.patch<any>(`/education/visitors/${id}`, data);
+    return res.data;
+  },
   updateVisitorStatus: async (id: string, data: any) => {
     const res = await apiClient.patch<any>(`/education/visitors/${id}/status`, data);
     return res.data;
